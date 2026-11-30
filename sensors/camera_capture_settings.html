@@ -328,6 +328,14 @@
 <td><p>[0, 1]</p></td>
 <td><p>Blurs objects based on it’s motion determined using velocity maps. A value of 0.25 - 0.5 looks reasonable. Avoid 1.0</p></td>
 </tr>
+<tr class="row-odd"><td><p>lumen-gi-enabled</p></td>
+<td><p>true/false (default: match project setting)</p></td>
+<td><p>Controls Lumen dynamic global illumination for this capture. <strong>When omitted</strong>, RGB Scene captures mirror the project’s default global illumination method (the <code class="docutils literal notranslate"><span class="pre">r.DynamicGlobalIlluminationMethod</span></code> project setting) — i.e. Lumen projects get Lumen captures by default — while non-Scene image types (depth, segmentation, …) run with no dynamic GI, since their output is a replacement material and GI underneath only costs GPU/VRAM. Set <code class="docutils literal notranslate"><span class="pre">false</span></code> to force a capture back to no dynamic GI, or <code class="docutils literal notranslate"><span class="pre">true</span></code> to force Lumen regardless of the project default. <strong>Note:</strong> capture views never blend Post Process Volumes, so if your level selects or disables a GI method through a PPV (bounded or unbound) rather than the project setting, the default will not mirror that — set this explicitly. Requires UE 5.5+ (compiled out on older engines, which hard-disable Lumen for captures; legacy behavior is kept there); each Lumen-enabled capture maintains its own Lumen scene (GPU time + VRAM cost).</p></td>
+</tr>
+<tr class="row-even"><td><p>lumen-reflections-enabled</p></td>
+<td><p>true/false (default: match project setting)</p></td>
+<td><p>Same tri-state semantics and PPV caveat as <code class="docutils literal notranslate"><span class="pre">lumen-gi-enabled</span></code>, but for the reflection method (<code class="docutils literal notranslate"><span class="pre">r.ReflectionMethod</span></code>).</p></td>
+</tr>
 <tr class="row-odd"><td><p>target-gamma</p></td>
 <td><p></p></td>
 <td><p>Target gamma to be used by the render target (UTextureRenderTarget2D)</p></td>

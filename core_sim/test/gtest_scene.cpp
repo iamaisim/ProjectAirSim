@@ -32,8 +32,10 @@ class Simulator {
     auto callback = [](const std::string& component, LogLevel level,
                        const std::string& message) {};
     Logger logger(callback);
+    // Scene retains this path by reference for later robot loading.
+    static const std::string working_simulation_path;
     return Scene(logger, TopicManager(logger), "", ServiceManager(logger),
-                 StateManager(logger), "");
+                 StateManager(logger), working_simulation_path);
   }
 
   static void StopScene(Scene& scene) { scene.Stop(); }

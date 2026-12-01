@@ -1,0 +1,344 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tile Camera and HTTP Tile Server Actors &mdash; Project Airsim 1.0.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=8d563738"></script>
+      <script src="_static/doctools.js?v=9bcbadda"></script>
+      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Developer Initial Setup for Linux" href="development/dev_setup_linux.html" />
+    <link rel="prev" title="Using Project AirSim Plugin in Custom Environments" href="use_plugin.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Project Airsim
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Introduction</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="transition_from_airsim.html">Transitioning from AirSim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="system_specs.html">System Specifications</a></li>
+<li class="toctree-l1"><a class="reference internal" href="faq.html">Frequently Asked Questions (FAQ)</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="development/use_prebuilt.html">Using Pre-built Binary Environments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development/use_source.html">Build From Source as a Developer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="client_setup.html">Project AirSim Client Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="use_plugin.html">Using Project AirSim Plugin in Custom Environments</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Tile Camera and HTTP Tile Server Actors</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#prerequisites">Prerequisites</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#how-to-use-atilecameraactor">How to use <code class="docutils literal notranslate"><span class="pre">ATileCameraActor</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#exposure">Exposure</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#how-to-use-atilehttpserveractor">How to use <code class="docutils literal notranslate"><span class="pre">ATileHttpServerActor</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#basic-file-server-mode-cache-only">Basic file-server mode (cache only)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#on-demand-render-mode-render-missing-tiles">On-demand render mode (render missing tiles)</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#using-the-tiles-in-qgroundcontrol">Using the tiles in QGroundControl</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#request-examples">Request examples</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#tile-directory-layout">Tile directory layout</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="development/dev_setup_linux.html">Developer Initial Setup for Linux</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development/dev_setup_win.html">Developer Initial Setup for Windows</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development/dev_setup_macos.html">Developer Setup for macOS</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development/vscode_user_settings.html">Optional VS Code User Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development/headless_cloud.html">Running Headless (Docker)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="unreal_vehicle_blueprint_setup.html">Unreal Vehicle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="wheeled_vehicle.html">Native Wheeled Vehicles</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Configuration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="config.html">Configuration JSONC Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="config_scene.html">Scene Configuration Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="config_robot.html">Robot Configuration Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="multiple_robots.html">Multiple Robots in a Simulation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command_line_switches.html">Command Line Switches</a></li>
+<li class="toctree-l1"><a class="reference internal" href="command_line_switches.html#environment-variables">Environment Variables</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gis_scenes.html">GIS Scenes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="modify_drone_physical.html">How to Modify a Drone’s Physical Geometry</a></li>
+<li class="toctree-l1"><a class="reference internal" href="modify_drone_visual.html">How to Modify a Drone’s Visual Appearance</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Physics</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="physics/fast-physics.html">Fast Physics for Drones</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physics/jsbsim.html">JSBSim Physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physics/matlab.html">MATLAB Physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="physics/no_physics.html">No Physics</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Sensors</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="sensors/camera_capture_settings.html">Supported imaging/capture camera customizations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/camera_capture_settings.html#sample-config">Sample config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/camera_post_processing_with_nn.html">Camera Images Post processing using Neural Network models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/camera_post_processing_with_nn.html#image-post-processing-settings">Image post processing settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/camera_post_processing_with_nn.html#post-processing-model-settings">Post processing model settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/camera_streaming.html">Camera Streaming</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/segmentation.html">Segmentation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/lidar.html">Lidar sensor</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/lidar.html#lidar-sensor-settings">Lidar sensor settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/radar.html">Radar sensor overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/radar.html#radar-sensor-settings">Radar sensor settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/battery.html">Battery sensor</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sensors/battery.html#battery-sensor-settings">Battery sensor settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development/sensors/display.html">Sensor data visualization/display</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Controllers</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="controllers/controllers.html">Flight Controllers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/simple_flight.html">Simple Flight Controller for Drones</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/ardupilot.html">ArduPilot Flight Controller</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4.html">PX4 Autopilot Flight Controller</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_build.html">Building PX4</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_hitl.html">Using a PX4 Controller as Hardware-In-The-Loop (HITL)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_lockstep.html">PX4 Lockstep Mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_multi_vehicle.html">PX4 with Multiple Robots</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_sitl.html">Using a PX4 Controller as Software-In-The-Loop (SITL)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_sitl_wsl2.html">PX4 Software-in-the-Loop with WSL 2</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Scene &amp; Simulation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="scene/sim_clock.html">Simulation Clock</a></li>
+<li class="toctree-l1"><a class="reference internal" href="scene/weather_visual_effects.html">Weather Visual Effects</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development/scene/sim_clock_internal.html">Simulation Clock</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">APIs &amp; Programmatic Control</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api.html">API Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cpp_client.html">Project AirSim C++ Client</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ros/ros2.html">Project AirSim ROS2 C++ Bridge</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Python Client API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://iamaisim.github.io/ProjectAirSim/client_api/index.html">Python Client API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Project Airsim</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Tile Camera and HTTP Tile Server Actors</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/tile_actors.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="tile-camera-and-http-tile-server-actors">
+<h1>Tile Camera and HTTP Tile Server Actors<a class="headerlink" href="#tile-camera-and-http-tile-server-actors" title="Link to this heading"></a></h1>
+<p>This page explains how to use the tile actors added to the <code class="docutils literal notranslate"><span class="pre">ProjectAirSim</span></code> Unreal plugin:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ATileCameraActor</span></code> - maps XYZ tile coordinates to a camera world position and sets orthographic width.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ATileHttpServerActor</span></code> - serves tile PNG files over HTTP from disk and can render missing tiles on demand through <code class="docutils literal notranslate"><span class="pre">ATileCameraActor</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">UTileMercatorLibrary</span></code> - helper library used by both actors to convert tile coordinates to Unreal world coordinates.</p></li>
+</ul>
+<p>The source files are located in:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">unreal/Blocks/Plugins/ProjectAirSim/Source/ProjectAirSim/Private/Tiles/TileCameraActor.*</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">unreal/Blocks/Plugins/ProjectAirSim/Source/ProjectAirSim/Private/Tiles/TileHttpServerActor.*</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">unreal/Blocks/Plugins/ProjectAirSim/Source/ProjectAirSim/Private/Tiles/TileMercatorLibrary.*</span></code></p></li>
+</ul>
+<p><img alt="Tile actors overview (replace with your own screenshot)" src="_images/tile_actors_overview.jpg" /></p>
+<section id="prerequisites">
+<h2>Prerequisites<a class="headerlink" href="#prerequisites" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>Use a build that includes the tile actor commit.</p></li>
+<li><p>Ensure the plugin compiles with <code class="docutils literal notranslate"><span class="pre">HTTPServer</span></code> enabled in module dependencies.</p></li>
+<li><p>Open your Unreal level and place the actors from the ProjectAirSim plugin classes.</p></li>
+</ol>
+</section>
+<section id="how-to-use-atilecameraactor">
+<h2>How to use <code class="docutils literal notranslate"><span class="pre">ATileCameraActor</span></code><a class="headerlink" href="#how-to-use-atilecameraactor" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ATileCameraActor</span></code> is responsible for computing camera transform and ortho width for one map tile.</p>
+<ol class="arabic simple">
+<li><p>Place a <code class="docutils literal notranslate"><span class="pre">TileCameraActor</span></code> in the level.</p></li>
+<li><p>Configure these key properties in Details panel:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Zoom</span></code>, <code class="docutils literal notranslate"><span class="pre">TileX</span></code>, <code class="docutils literal notranslate"><span class="pre">TileY</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">OriginLat</span></code>, <code class="docutils literal notranslate"><span class="pre">OriginLon</span></code> - latitude/longitude of the Unreal world origin. Use the same values as <code class="docutils literal notranslate"><span class="pre">home-geo-point</span></code> in your scene config (<code class="docutils literal notranslate"><span class="pre">.jsonc</span></code>), otherwise the map will be shifted relative to the simulated GPS position.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">AltitudeMeters</span></code> - camera height above the world origin. It must be above all geometry you want on the map.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bTileYIsTMS</span></code> if your Y index uses TMS format</p></li>
+</ul>
+</li>
+<li><p>Enable <code class="docutils literal notranslate"><span class="pre">bUpdateOnBeginPlay</span></code> for one-time initialization or <code class="docutils literal notranslate"><span class="pre">bUpdateEveryTick</span></code> for continuous updates.</p></li>
+<li><p>If you need immediate capture output, enable <code class="docutils literal notranslate"><span class="pre">bCaptureAfterUpdate</span></code>.</p></li>
+</ol>
+<p>Notes:</p>
+<ul class="simple">
+<li><p>The actor uses a <code class="docutils literal notranslate"><span class="pre">SceneCaptureComponent2D</span></code> with orthographic projection. The camera always looks straight down with north at the top of the image, regardless of how the actor is rotated in the level.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bNorthIsX</span></code> controls the world axis convention:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">true</span></code> (default): X=North, Y=East. This is the ProjectAirSim convention (NED mapped to Unreal).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">false</span></code>: X=East, Y=South (Cesium for Unreal convention).</p></li>
+</ul>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bUseMercatorScale</span></code>:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">false</span></code> (default): tiles are placed with the same projection ProjectAirSim uses to compute GPS (<code class="docutils literal notranslate"><span class="pre">EarthUtils::NedToGeodetic</span></code>), so map pixels match the simulated latitude/longitude at every zoom level.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">true</span></code>: raw Web Mercator meters are used as Unreal meters. Only use this if the level itself was built in Web Mercator units; otherwise the map is scaled by <code class="docutils literal notranslate"><span class="pre">1/cos(latitude)</span></code> (about 1.48x at 47.6°N).</p></li>
+</ul>
+</li>
+</ul>
+<section id="exposure">
+<h3>Exposure<a class="headerlink" href="#exposure" title="Link to this heading"></a></h3>
+<p>Scene captures do not run auto exposure the way the game viewport does, so tiles would otherwise come out dark, and the brightness would change from one tile to the next. By default the actor:</p>
+<ol class="arabic simple">
+<li><p>Measures the scene once, before the first tile is rendered, over <code class="docutils literal notranslate"><span class="pre">ExposureCalibrationWidthMeters</span></code> (default 400 m) around the world origin.</p></li>
+<li><p>Locks that exposure (<code class="docutils literal notranslate"><span class="pre">CalibratedExposureBias</span></code>) for every tile, so neighbouring tiles always match.</p></li>
+</ol>
+<p>Related properties (category <code class="docutils literal notranslate"><span class="pre">Tiles|Exposure</span></code>):</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">bUseManualExposure</span></code> (default <code class="docutils literal notranslate"><span class="pre">true</span></code>) - use one fixed exposure for all tiles.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bAutoCalibrateExposure</span></code> (default <code class="docutils literal notranslate"><span class="pre">true</span></code>) - measure the exposure automatically as described above.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ExposureBias</span></code> - extra compensation in EV on top of the calibration (<code class="docutils literal notranslate"><span class="pre">+1</span></code> doubles brightness, <code class="docutils literal notranslate"><span class="pre">-1</span></code> halves it).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CalibrateExposure()</span></code> - Blueprint-callable; call it again after changing lighting or time of day.</p></li>
+</ul>
+<p>Vignette, motion blur and temporal anti-aliasing are disabled for tile captures.</p>
+</section>
+</section>
+<section id="how-to-use-atilehttpserveractor">
+<h2>How to use <code class="docutils literal notranslate"><span class="pre">ATileHttpServerActor</span></code><a class="headerlink" href="#how-to-use-atilehttpserveractor" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ATileHttpServerActor</span></code> exposes tiles over HTTP with route:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/tiles/:z/:x/:y</span></code></p></li>
+</ul>
+<section id="basic-file-server-mode-cache-only">
+<h3>Basic file-server mode (cache only)<a class="headerlink" href="#basic-file-server-mode-cache-only" title="Link to this heading"></a></h3>
+<ol class="arabic simple">
+<li><p>Place a <code class="docutils literal notranslate"><span class="pre">TileHttpServerActor</span></code> in the level.</p></li>
+<li><p>Set:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Port</span></code> (default <code class="docutils literal notranslate"><span class="pre">8080</span></code>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">RoutePrefix</span></code> (default <code class="docutils literal notranslate"><span class="pre">/tiles</span></code>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">TileRootDir</span></code> (default <code class="docutils literal notranslate"><span class="pre">Saved/Tiles</span></code> when relative)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MinZoom</span></code>, <code class="docutils literal notranslate"><span class="pre">MaxZoom</span></code></p></li>
+</ul>
+</li>
+<li><p>Keep <code class="docutils literal notranslate"><span class="pre">bRenderMissingTiles</span> <span class="pre">=</span> <span class="pre">false</span></code>.</p></li>
+<li><p>Start play. Existing files at <code class="docutils literal notranslate"><span class="pre">TileRootDir/z/x/y.png</span></code> are served directly.</p></li>
+</ol>
+</section>
+<section id="on-demand-render-mode-render-missing-tiles">
+<h3>On-demand render mode (render missing tiles)<a class="headerlink" href="#on-demand-render-mode-render-missing-tiles" title="Link to this heading"></a></h3>
+<ol class="arabic simple">
+<li><p>Place both <code class="docutils literal notranslate"><span class="pre">TileCameraActor</span></code> and <code class="docutils literal notranslate"><span class="pre">TileHttpServerActor</span></code> in the level.</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">TileHttpServerActor</span></code>, set:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">bRenderMissingTiles</span> <span class="pre">=</span> <span class="pre">true</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">TileCamera</span> <span class="pre">=</span> <span class="pre">&lt;your</span> <span class="pre">TileCameraActor</span> <span class="pre">instance&gt;</span></code></p></li>
+</ul>
+</li>
+<li><p>Optionally set <code class="docutils literal notranslate"><span class="pre">TileSize</span></code> (default <code class="docutils literal notranslate"><span class="pre">256</span></code>) and <code class="docutils literal notranslate"><span class="pre">bTileYIsTMS</span></code>.</p></li>
+<li><p>When a tile is missing on disk, the server renders it, returns PNG bytes, and saves to cache.</p></li>
+</ol>
+<p>Rendered tiles are cached on disk and served from the cache on later requests. After changing camera, exposure or level settings, delete the cache folder (default <code class="docutils literal notranslate"><span class="pre">&lt;ProjectSavedDir&gt;/Tiles</span></code>) or set <code class="docutils literal notranslate"><span class="pre">bServeCachedTiles</span> <span class="pre">=</span> <span class="pre">false</span></code>, which re-renders every request and overwrites the cached PNG. Invalid requests (non-numeric or out-of-range <code class="docutils literal notranslate"><span class="pre">z/x/y</span></code>) return an error instead of a tile.</p>
+</section>
+</section>
+<section id="using-the-tiles-in-qgroundcontrol">
+<h2>Using the tiles in QGroundControl<a class="headerlink" href="#using-the-tiles-in-qgroundcontrol" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p>Set <code class="docutils literal notranslate"><span class="pre">OriginLat</span></code>/<code class="docutils literal notranslate"><span class="pre">OriginLon</span></code> on the <code class="docutils literal notranslate"><span class="pre">TileCameraActor</span></code> to the scene’s <code class="docutils literal notranslate"><span class="pre">home-geo-point</span></code>.</p></li>
+<li><p>Start play with the server in on-demand render mode.</p></li>
+<li><p>In QGroundControl, add a custom map provider with the URL <code class="docutils literal notranslate"><span class="pre">http://127.0.0.1:&lt;Port&gt;/tiles/{z}/{x}/{y}.png</span></code> and select it as the map.</p></li>
+</ol>
+</section>
+<section id="request-examples">
+<h2>Request examples<a class="headerlink" href="#request-examples" title="Link to this heading"></a></h2>
+<p>With default settings (<code class="docutils literal notranslate"><span class="pre">Port=8080</span></code>, <code class="docutils literal notranslate"><span class="pre">RoutePrefix=/tiles</span></code>):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-o<span class="w"> </span>tile.png<span class="w"> </span>http://127.0.0.1:8080/tiles/20/0/0
+</pre></div>
+</div>
+<p>PNG extension in URL is also accepted:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-o<span class="w"> </span>tile.png<span class="w"> </span>http://127.0.0.1:8080/tiles/20/0/0.png
+</pre></div>
+</div>
+</section>
+<section id="tile-directory-layout">
+<h2>Tile directory layout<a class="headerlink" href="#tile-directory-layout" title="Link to this heading"></a></h2>
+<p>Rendered or pre-generated tiles are expected/saved as:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>&lt;TileRootDir&gt;/&lt;z&gt;/&lt;x&gt;/&lt;y&gt;.png
+</pre></div>
+</div>
+<p>If <code class="docutils literal notranslate"><span class="pre">TileRootDir</span></code> is relative (for example, <code class="docutils literal notranslate"><span class="pre">Tiles</span></code>), absolute location becomes:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>&lt;ProjectSavedDir&gt;/Tiles
+</pre></div>
+</div>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="use_plugin.html" class="btn btn-neutral float-left" title="Using Project AirSim Plugin in Custom Environments" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="development/dev_setup_linux.html" class="btn btn-neutral float-right" title="Developer Initial Setup for Linux" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright .</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,72 +1,72 @@
 # ProjectAirSim C++ Client Tests
 
-Este directorio tiene tests para el cliente C++.
+This directory contains tests for the C++ client.
 
-## Tipos de tests
+## Test types
 
-| Test | Target | Usa Unreal/simserver real | Para que sirve |
+| Test | Target | Requires a real Unreal/simserver instance | Purpose |
 | --- | --- | --- | --- |
-| Mocked unit test | `cpp_client_mocked_unit_tests` | No | Valida el cliente C++ con NNG mockeado (`FakeNNGI`). |
-| Integration test | `cpp_client_unit_tests` | Si | Valida que el cliente C++ pueda conectarse a Unreal/ProjectAirSim real. |
+| Mocked unit test | `cpp_client_mocked_unit_tests` | No | Validates the C++ client with a mocked NNG transport (`FakeNNGI`). |
+| Integration test | `cpp_client_unit_tests` | Yes | Validates C++ client connectivity to a real Unreal/ProjectAirSim instance. |
 
-La suite mockeada verifica los mensajes de spawn y los parámetros de salida de
-21 APIs de `World`: valores recibidos, salidas omitidas, rechazo del servidor,
-respuestas malformadas y transporte desconectado. Los errores deben conservar
-el valor anterior de la salida.
+The mocked suite checks spawn messages and output parameters for 21 `World`
+APIs: received values, omitted outputs, server rejection, malformed responses,
+and disconnected transport. Errors must preserve the previous output value.
 
-## Compilar
+## Build
 
-Desde la raiz del repo:
+From the repository root:
 
 ```bash
 cmake --build client/cpp/build_linux/Debug --target cpp_client_mocked_unit_tests -j16
 cmake --build client/cpp/build_linux/Debug --target cpp_client_unit_tests -j16
 ```
 
-## Correr test mockeado
+## Run the mocked test
 
-Este test no necesita Unreal corriendo.
+This test does not require Unreal to be running.
 
 ```bash
 ./client/cpp/build_linux/Debug/cpp_client_mocked_unit_tests
 ```
 
-Resultado esperado:
+Expected output:
 
 ```text
 [OK] C++ client unit tests passed
 ```
 
-## Correr test contra Unreal real
+## Run the test against a real Unreal instance
 
-Primero levantar Unreal/ProjectAirSim o el simserver. Despues:
+Start Unreal/ProjectAirSim or the simserver first, then run:
 
 ```bash
 ./client/cpp/build_linux/Debug/cpp_client_unit_tests
 ```
 
-Si Unreal esta corriendo y el server escucha en `127.0.0.1`, deberia pasar.
+The test should pass when Unreal is running and the server is listening on
+`127.0.0.1`.
 
-Si Unreal no esta corriendo, debe fallar. Eso es esperado:
+If Unreal is not running, the test should fail with the following output:
 
 ```text
 [FAIL] Client::Connect(127.0.0.1) failed: ...
 [INFO] Start Unreal/ProjectAirSim simserver before running this integration test.
 ```
 
-## Usar otro host
+## Use another host
 
-El integration test acepta el host como primer argumento:
+The integration test accepts the host as its first argument:
 
 ```bash
 ./client/cpp/build_linux/Debug/cpp_client_unit_tests 192.168.0.50
 ```
 
-## Archivos
+## Files
 
-| Archivo | Descripcion |
+| File | Description |
 | --- | --- |
-| `CppClientUnitTests.cpp` | Tests unitarios con NNG mockeado. |
-| `CppClientIntegrationTests.cpp` | Test de conexion real contra Unreal/ProjectAirSim. |
-| `FakeNNGI.h` / `FakeNNGI.cpp` | Implementacion fake de NNG para los unit tests. |
+| `CppClientUnitTests.cpp` | Unit tests with a mocked NNG transport. |
+| `CppClientIntegrationTests.cpp` | Connectivity test against a real Unreal/ProjectAirSim instance. |
+| `FakeNNGI.h` / `FakeNNGI.cpp` | Fake NNG implementation for the unit tests. |
 

@@ -158,9 +158,38 @@ void SimServer::RegisterServiceMethods() {
   simulator_->RegisterServiceMethod(sim_reload_scene, sim_reload_scene_handler);
 }
 
+void SimServer::SetCallbackValidateExternalScene(
+    const std::function<void(const std::string&)>& callback) {
+  validate_external_scene_callback_ = callback;
+}
+
 std::string SimServer::SimReloadSceneWithJSON(std::string json_data) {
+  // Preserve the RPC's empty-string shorthand while validating the actual
+  // configured default scene, including any connector configuration it owns.
+  if (json_data.empty()) {
+    json_data = simulator_->GetDefaultSceneConfigJSON();
+  }
+  // Outside recovery: rejection must preserve the currently running scene.
+  if (validate_external_scene_callback_) {
+    validate_external_scene_callback_(json_data);
+  }
   simulator_->GetLogger().LogVerbose("SimServer::SimReloadSceneWithJSON",
                                      "Reloading scene.");
+
+  auto recover_default_scene = [this]() {
+    // The failed load may already have registered services, topics and physics
+    // bodies. Remove those before replacing the core scene, and bring the
+    // default host scene fully online so the client can request another load.
+    StopScene();
+    if (stop_external_scene_callback_) stop_external_scene_callback_();
+    if (unload_external_scene_callback_) unload_external_scene_callback_();
+    UnloadScene();
+    LoadScene();
+    RegisterServiceMethods();
+    if (load_external_scene_callback_) load_external_scene_callback_();
+    if (start_external_scene_callback_) start_external_scene_callback_();
+    StartScene();
+  };
 
   try {
     // --------------------------------------------------------------------
@@ -215,10 +244,7 @@ std::string SimServer::SimReloadSceneWithJSON(std::string json_data) {
         "SimServer::SimReloadSceneWithJSON",
         "Exception '%s' encountered while reloading the scene.", error.what());
 
-    // Load default scene and re-register service methods to be ready for
-    // client to reload a new scene
-    LoadScene();
-    RegisterServiceMethods();
+    recover_default_scene();
 
     throw;
   } catch (const std::exception& exception) {
@@ -227,10 +253,7 @@ std::string SimServer::SimReloadSceneWithJSON(std::string json_data) {
         "Exception '%s' encountered while reloading the scene.",
         exception.what());
 
-    // Load default scene and re-register service methods to be ready for
-    // client to reload a new scene
-    LoadScene();
-    RegisterServiceMethods();
+    recover_default_scene();
 
     throw;
   } catch (...) {
@@ -238,10 +261,7 @@ std::string SimServer::SimReloadSceneWithJSON(std::string json_data) {
         "SimServer::SimReloadSceneWithJSON",
         "Unknown exception encountered while reloading the scene.");
 
-    // Load default scene and re-register service methods to be ready for
-    // client to reload a new scene
-    LoadScene();
-    RegisterServiceMethods();
+    recover_default_scene();
 
     throw;
   }

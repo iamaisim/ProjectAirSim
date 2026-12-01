@@ -5,12 +5,8 @@ host by IAMAI for fast development iterations. It runs `SimServer`,
 controllers, and Project AirSim physics while providing a flat ground collision
 host without requiring Unreal Engine.
 
-Because Runtime uses the common Project AirSim server, APIs, physics, and
-controller layers, compatible client integrations and scene or robot
-configurations can move between Runtime and an Unreal Engine host. Runtime is
-suited to fast, headless controller, API, physics, automation, and CI workflows;
-the Unreal host can be used when the same workflow requires environment meshes,
-rendered sensors, or visual fidelity.
+Runtime uses the common Project AirSim server, APIs, physics, and controller
+layers. Its supported capabilities and limitations are listed below.
 
 ## Supported Capabilities
 
@@ -26,7 +22,8 @@ Project AirSim Runtime supports:
 
 Runtime does not provide cameras, LiDAR, radar, Unreal world meshes, or general
 mesh and robot-to-robot collisions. Its host-side collision support is limited
-to the flat ground plane described below and applies to Fast Physics vehicles.
+to the flat ground plane described below and applies to Fast Physics and
+Simulink physics vehicles.
 
 Build the simulation libraries normally:
 
@@ -74,7 +71,11 @@ The collision lifecycle mirrors the Unreal plugin:
 1. Project AirSim physics calculates the next robot kinematics.
 2. Project AirSim Runtime evaluates the new pose against the ground plane.
 3. It writes `CollisionInfo` back to the robot.
-4. Fast Physics applies its existing landing or collision response.
+4. Fast Physics or the external Simulink plant applies its collision response.
+
+For Simulink physics, the MATLAB physics bridge includes host contact data in
+the physics-model input. The Simulink plant remains responsible for ground
+contact forces and motion; Runtime supplies contact detection.
 
 Project AirSim Runtime uses the root link's inertial body box and configured
 wheel links as contact geometry. For fixed landing gear that is not represented

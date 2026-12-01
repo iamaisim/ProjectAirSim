@@ -24,6 +24,7 @@ development/use_prebuilt.md
 development/use_source.md
 client_setup.md
 use_plugin.md
+tile_actors.md
 development/dev_setup_linux.md
 development/dev_setup_win.md
 development/dev_setup_macos.md
@@ -64,6 +65,7 @@ physics/no_physics.md
 sensors/camera_capture_settings.md
 sensors/camera_post_processing_with_nn.md
 sensors/camera_streaming.md
+sensors/qgc_video_stream.md
 sensors/segmentation.md
 sensors/lidar.md
 sensors/radar.md

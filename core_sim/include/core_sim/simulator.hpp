@@ -61,6 +61,8 @@ class Simulator {
 
   const std::string& GetSceneConfigJSON() const;
 
+  const std::string& GetDefaultSceneConfigJSON() const;
+
  private:
   class Impl;
   class Loader;

@@ -138,6 +138,7 @@ public class ProjectAirSim : ModuleRules
                 "CoreUObject",  // for base C++ project
                 "Engine",  // for base C++ project
                 "InputCore",  // for base C++ project
+                "Json",  // public scene connector configuration
                 "ImageWrapper",
                 "RenderCore",
                 "Renderer",

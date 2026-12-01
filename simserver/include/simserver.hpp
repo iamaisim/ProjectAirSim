@@ -51,6 +51,10 @@ class SimServer {
 
   void SetCallbackLoadExternalScene(const std::function<void()>& callback);
 
+  // Called before stopping the current scene. Throw to reject the new config.
+  void SetCallbackValidateExternalScene(
+      const std::function<void(const std::string&)>& callback);
+
   void SetCallbackStartExternalScene(const std::function<void()>& callback);
 
   void SetCallbackStopExternalScene(const std::function<void()>& callback);
@@ -89,6 +93,7 @@ class SimServer {
   std::shared_ptr<rendering::scene::TileManager> tile_manager_;
 
   std::function<void()> load_external_scene_callback_;
+  std::function<void(const std::string&)> validate_external_scene_callback_;
   std::function<void()> start_external_scene_callback_;
   std::function<void()> stop_external_scene_callback_;
   std::function<void()> unload_external_scene_callback_;

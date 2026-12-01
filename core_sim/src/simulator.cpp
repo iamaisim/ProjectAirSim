@@ -78,6 +78,8 @@ class Simulator::Impl : public ComponentWithTopicsAndServiceMethods {
 
   const std::string& GetSceneConfigJSON() const;
 
+  const std::string& GetDefaultSceneConfigJSON() const;
+
   void RegisterServiceMethod(const ServiceMethod& method,
                              MethodHandler method_handler);
 
@@ -146,6 +148,10 @@ const std::string& Simulator::GetSceneConfigJSON() const {
   return pimpl_->GetSceneConfigJSON();
 }
 
+const std::string& Simulator::GetDefaultSceneConfigJSON() const {
+  return pimpl_->GetDefaultSceneConfigJSON();
+}
+
 void Simulator::RegisterServiceMethod(const ServiceMethod& method,
                                       MethodHandler method_handler) {
   pimpl_->RegisterServiceMethod(method, method_handler);
@@ -209,6 +215,10 @@ Scene& Simulator::Impl::GetScene() { return sim_scene_; }
 
 const std::string& Simulator::Impl::GetSceneConfigJSON() const {
   return scene_config_;
+}
+
+const std::string& Simulator::Impl::GetDefaultSceneConfigJSON() const {
+  return default_scene_config_;
 }
 
 //! Helper method to register external Service Methods at the simulator level

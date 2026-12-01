@@ -1,0 +1,384 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Camera Video Stream to QGroundControl &mdash; Project Airsim 1.0.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=8d563738"></script>
+      <script src="../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Segmentation" href="segmentation.html" />
+    <link rel="prev" title="Camera Streaming" href="camera_streaming.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            Project Airsim
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Introduction</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../transition_from_airsim.html">Transitioning from AirSim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../system_specs.html">System Specifications</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../faq.html">Frequently Asked Questions (FAQ)</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../development/use_prebuilt.html">Using Pre-built Binary Environments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development/use_source.html">Build From Source as a Developer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../client_setup.html">Project AirSim Client Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../use_plugin.html">Using Project AirSim Plugin in Custom Environments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tile_actors.html">Tile Camera and HTTP Tile Server Actors</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development/dev_setup_linux.html">Developer Initial Setup for Linux</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development/dev_setup_win.html">Developer Initial Setup for Windows</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development/dev_setup_macos.html">Developer Setup for macOS</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development/vscode_user_settings.html">Optional VS Code User Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development/headless_cloud.html">Running Headless (Docker)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../unreal_vehicle_blueprint_setup.html">Unreal Vehicle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../wheeled_vehicle.html">Native Wheeled Vehicles</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Configuration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../config.html">Configuration JSONC Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../config_scene.html">Scene Configuration Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../config_robot.html">Robot Configuration Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../multiple_robots.html">Multiple Robots in a Simulation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../command_line_switches.html">Command Line Switches</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../command_line_switches.html#environment-variables">Environment Variables</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../gis_scenes.html">GIS Scenes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../modify_drone_physical.html">How to Modify a Drone’s Physical Geometry</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../modify_drone_visual.html">How to Modify a Drone’s Visual Appearance</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Physics</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../physics/fast-physics.html">Fast Physics for Drones</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../physics/jsbsim.html">JSBSim Physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../physics/matlab.html">MATLAB Physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../physics/no_physics.html">No Physics</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Sensors</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="camera_capture_settings.html">Supported imaging/capture camera customizations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="camera_capture_settings.html#sample-config">Sample config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="camera_post_processing_with_nn.html">Camera Images Post processing using Neural Network models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="camera_post_processing_with_nn.html#image-post-processing-settings">Image post processing settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="camera_post_processing_with_nn.html#post-processing-model-settings">Post processing model settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="camera_streaming.html">Camera Streaming</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Camera Video Stream to QGroundControl</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#overview">Overview</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#qgroundcontrol-setup">QGroundControl setup</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#running-the-stream">Running the stream</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#options">Options</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#latency">Latency</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#performance-notes">Performance notes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#using-rtsp-instead">Using RTSP instead</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="segmentation.html">Segmentation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="lidar.html">Lidar sensor</a></li>
+<li class="toctree-l1"><a class="reference internal" href="lidar.html#lidar-sensor-settings">Lidar sensor settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="radar.html">Radar sensor overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="radar.html#radar-sensor-settings">Radar sensor settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="battery.html">Battery sensor</a></li>
+<li class="toctree-l1"><a class="reference internal" href="battery.html#battery-sensor-settings">Battery sensor settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development/sensors/display.html">Sensor data visualization/display</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Controllers</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/controllers.html">Flight Controllers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/simple_flight.html">Simple Flight Controller for Drones</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/ardupilot.html">ArduPilot Flight Controller</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/px4/px4.html">PX4 Autopilot Flight Controller</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/px4/px4_build.html">Building PX4</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/px4/px4_hitl.html">Using a PX4 Controller as Hardware-In-The-Loop (HITL)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/px4/px4_lockstep.html">PX4 Lockstep Mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/px4/px4_multi_vehicle.html">PX4 with Multiple Robots</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/px4/px4_sitl.html">Using a PX4 Controller as Software-In-The-Loop (SITL)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../controllers/px4/px4_sitl_wsl2.html">PX4 Software-in-the-Loop with WSL 2</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Scene &amp; Simulation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../scene/sim_clock.html">Simulation Clock</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../scene/weather_visual_effects.html">Weather Visual Effects</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development/scene/sim_clock_internal.html">Simulation Clock</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">APIs &amp; Programmatic Control</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api.html">API Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../cpp_client.html">Project AirSim C++ Client</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ros/ros2.html">Project AirSim ROS2 C++ Bridge</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Python Client API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://iamaisim.github.io/ProjectAirSim/client_api/index.html">Python Client API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">Project Airsim</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Camera Video Stream to QGroundControl</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/sensors/qgc_video_stream.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="camera-video-stream-to-qgroundcontrol">
+<h1>Camera Video Stream to QGroundControl<a class="headerlink" href="#camera-video-stream-to-qgroundcontrol" title="Link to this heading"></a></h1>
+<section id="overview">
+<h2>Overview<a class="headerlink" href="#overview" title="Link to this heading"></a></h2>
+<p>QGroundControl (QGC) can show a live video feed next to the map, but it only accepts a few stream types, for example RTP/H.264 or MPEG-TS over UDP, or RTSP. It cannot play the WebRTC stream used by <a class="reference internal" href="camera_streaming.html"><span class="std std-doc">Camera Streaming</span></a> (Unreal PixelStreaming), and the <code class="docutils literal notranslate"><span class="pre">qgc-host-ip</span></code>/<code class="docutils literal notranslate"><span class="pre">qgc-port</span></code> robot settings only forward MAVLink telemetry, not video.</p>
+<p>The example script <code class="docutils literal notranslate"><span class="pre">client/python/example_user_scripts/qgc_video_stream.py</span></code> bridges this gap without any change to the sim:</p>
+<ol class="arabic simple">
+<li><p>It subscribes to a camera image topic through the normal Project AirSim pub/sub API.</p></li>
+<li><p>It pipes the raw frames into FFmpeg, which encodes them as low-latency H.264.</p></li>
+<li><p>FFmpeg sends the video over UDP as RTP (default) or MPEG-TS to the machine running QGC.</p></li>
+</ol>
+<p>The script only keeps the newest camera image and sends it as soon as it arrives, so a slow encoder or network never builds up latency (see the Latency section below). While the sim is paused, it repeats the last frame so the stream stays open in QGC.</p>
+<p>This is independent of MAVLink. QGC can be connected to PX4/ArduPilot at the same time, or not at all.</p>
+</section>
+<section id="requirements">
+<h2>Requirements<a class="headerlink" href="#requirements" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>A running Project AirSim sim (Unreal Editor or packaged build).</p></li>
+<li><p>The Project AirSim Python client (see <a class="reference internal" href="../client_setup.html"><span class="std std-doc">Client Setup</span></a>).</p></li>
+<li><p><a class="reference external" href="https://ffmpeg.org/download.html">FFmpeg</a> on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>, or pass its full path with <code class="docutils literal notranslate"><span class="pre">--ffmpeg</span></code>.</p></li>
+<li><p>A camera image type with <code class="docutils literal notranslate"><span class="pre">&quot;capture-enabled&quot;:</span> <span class="pre">true</span></code> in the robot config. Supported image types are <code class="docutils literal notranslate"><span class="pre">scene</span></code>, <code class="docutils literal notranslate"><span class="pre">segmentation</span></code>, <code class="docutils literal notranslate"><span class="pre">depth-vis</span></code> and <code class="docutils literal notranslate"><span class="pre">surface-normals</span></code>. For example, <code class="docutils literal notranslate"><span class="pre">DownCamera</span></code> in <code class="docutils literal notranslate"><span class="pre">robot_quadrotor_fastphysics.jsonc</span></code> and <code class="docutils literal notranslate"><span class="pre">robot_quadrotor_px4_sitl.jsonc</span></code> already has its scene image enabled.</p></li>
+</ul>
+</section>
+<section id="qgroundcontrol-setup">
+<h2>QGroundControl setup<a class="headerlink" href="#qgroundcontrol-setup" title="Link to this heading"></a></h2>
+<p>In <strong>Application Settings &gt; General &gt; Video</strong>:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">--transport</span></code></p></th>
+<th class="head"><p>QGC Source</p></th>
+<th class="head"><p>QGC setting</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rtp</span></code> (default)</p></td>
+<td><p>UDP h.264 Video Stream</p></td>
+<td><p>UDP URL <code class="docutils literal notranslate"><span class="pre">0.0.0.0:5600</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">mpegts</span></code></p></td>
+<td><p>MPEG-TS Video Stream</p></td>
+<td><p>UDP URL <code class="docutils literal notranslate"><span class="pre">0.0.0.0:5600</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p>Port <code class="docutils literal notranslate"><span class="pre">5600</span></code> is QGC’s default; use <code class="docutils literal notranslate"><span class="pre">--port</span></code> if you change it. If QGC runs on another machine, allow inbound UDP on that port in its firewall. For the lowest delay, also enable <strong>Low Latency Mode</strong> on the same page (see the Latency section below).</p>
+</section>
+<section id="running-the-stream">
+<h2>Running the stream<a class="headerlink" href="#running-the-stream" title="Link to this heading"></a></h2>
+<p>Run the script from <code class="docutils literal notranslate"><span class="pre">client/python/example_user_scripts</span></code>.</p>
+<p><strong>Standalone.</strong> Load <code class="docutils literal notranslate"><span class="pre">scene_basic_drone.jsonc</span></code> and stream <code class="docutils literal notranslate"><span class="pre">DownCamera</span></code> to QGC on the same PC:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">python</span> <span class="n">qgc_video_stream</span><span class="o">.</span><span class="n">py</span>
+</pre></div>
+</div>
+<p><strong>Together with a flight script.</strong> If another script (for example <code class="docutils literal notranslate"><span class="pre">px4_quadrotor.py</span></code>) already loaded the scene, attach to it without reloading it. <code class="docutils literal notranslate"><span class="pre">--scene-config</span></code> must name the scene that is currently loaded, so the script knows its robots and cameras:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">python</span> <span class="n">qgc_video_stream</span><span class="o">.</span><span class="n">py</span> <span class="o">--</span><span class="n">scene</span><span class="o">-</span><span class="n">config</span> <span class="n">scene_px4_sitl</span><span class="o">.</span><span class="n">jsonc</span> <span class="o">--</span><span class="n">no</span><span class="o">-</span><span class="n">load</span><span class="o">-</span><span class="n">scene</span> <span class="o">--</span><span class="n">qgc</span><span class="o">-</span><span class="n">ip</span> <span class="mf">192.168.1.50</span>
+</pre></div>
+</div>
+<p><strong>Other camera, size or encoder.</strong> Stream the chase camera at 640 px wide (height keeps the aspect ratio) with the NVIDIA hardware encoder:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">python</span> <span class="n">qgc_video_stream</span><span class="o">.</span><span class="n">py</span> <span class="o">--</span><span class="n">no</span><span class="o">-</span><span class="n">load</span><span class="o">-</span><span class="n">scene</span> <span class="o">--</span><span class="n">camera</span> <span class="n">Chase</span> <span class="o">--</span><span class="n">width</span> <span class="mi">640</span> <span class="o">--</span><span class="n">encoder</span> <span class="n">h264_nvenc</span>
+</pre></div>
+</div>
+<p>The video should appear in QGC within about a second; a keyframe is sent every second, so QGC can join at any time.</p>
+</section>
+<section id="options">
+<h2>Options<a class="headerlink" href="#options" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--qgc-ip</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code></p></td>
+<td><p>IP address of the machine running QGC</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--port</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">5600</span></code></p></td>
+<td><p>UDP video port</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--transport</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rtp</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">rtp</span></code> or <code class="docutils literal notranslate"><span class="pre">mpegts</span></code> (see the table above)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--scene-config</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">scene_basic_drone.jsonc</span></code></p></td>
+<td><p>Scene config file name</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--sim-config-path</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sim_config/</span></code></p></td>
+<td><p>Folder that contains the scene config</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--no-load-scene</span></code></p></td>
+<td><p>off</p></td>
+<td><p>Attach to the already loaded scene instead of loading <code class="docutils literal notranslate"><span class="pre">--scene-config</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--robot</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Drone1</span></code></p></td>
+<td><p>Robot actor name</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--camera</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DownCamera</span></code></p></td>
+<td><p>Camera sensor ID</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--image-type</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">scene</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">scene</span></code>, <code class="docutils literal notranslate"><span class="pre">segmentation</span></code>, <code class="docutils literal notranslate"><span class="pre">depth-vis</span></code> or <code class="docutils literal notranslate"><span class="pre">surface-normals</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--fps</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">20</span></code></p></td>
+<td><p>Output frame rate</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--width</span></code>, <code class="docutils literal notranslate"><span class="pre">--height</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p>Output size. <code class="docutils literal notranslate"><span class="pre">0</span></code> keeps the camera size; set one of them to keep the aspect ratio</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--bitrate</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">2M</span></code></p></td>
+<td><p>Target video bitrate</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--encoder</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">libx264</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">libx264</span></code>, <code class="docutils literal notranslate"><span class="pre">h264_nvenc</span></code>, <code class="docutils literal notranslate"><span class="pre">h264_qsv</span></code> or <code class="docutils literal notranslate"><span class="pre">h264_amf</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--ffmpeg</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ffmpeg</span></code></p></td>
+<td><p>FFmpeg executable</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="latency">
+<h2>Latency<a class="headerlink" href="#latency" title="Link to this heading"></a></h2>
+<p>The script itself adds very little delay: each new image is sent as soon as it arrives, frames are stamped with the wall clock, and all encoders are configured without B-frames, lookahead or frame buffering. Most of the delay you see is on the QGC side.</p>
+<p>Measured on Windows with the default <code class="docutils literal notranslate"><span class="pre">libx264</span></code> encoder at 20 fps, 640x360:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Stage</p></th>
+<th class="head"><p>Delay</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Sim: camera capture to image arriving in the client</p></td>
+<td><p>3â€“6 ms (sim time)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Script: image arrival to FFmpeg (incl. resize), <code class="docutils literal notranslate"><span class="pre">--fps</span></code> â‰¥ camera rate</p></td>
+<td><p>~5 ms median</p></td>
+</tr>
+<tr class="row-even"><td><p>FFmpeg encode + UDP send</p></td>
+<td><p>~3 ms</p></td>
+</tr>
+<tr class="row-odd"><td><p>QGC end to end, default settings</p></td>
+<td><p>~360 ms</p></td>
+</tr>
+<tr class="row-even"><td><p>QGC end to end, <strong>Low Latency Mode</strong> on</p></td>
+<td><p>~170 ms</p></td>
+</tr>
+</tbody>
+</table>
+<p>To minimize latency:</p>
+<ul class="simple">
+<li><p>In QGC, enable <strong>Application Settings &gt; General &gt; Video &gt; Low Latency Mode</strong>. By default QGC buffers incoming RTP video in a jitter buffer (200 ms by default in GStreamer) and syncs frames to their timestamps. Low Latency Mode removes both. This is the largest single improvement and is useful for any QGC video source, not only this one.</p></li>
+<li><p>Keep <code class="docutils literal notranslate"><span class="pre">--fps</span></code> at or above the camera rate (<code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">/</span> <span class="pre">capture-interval</span></code>). If <code class="docutils literal notranslate"><span class="pre">--fps</span></code> is lower, the script has to skip images and the image it sends can be up to one camera interval old.</p></li>
+<li><p>On a local network, latency is dominated by QGC buffering and display, not by the network.</p></li>
+</ul>
+</section>
+<section id="performance-notes">
+<h2>Performance notes<a class="headerlink" href="#performance-notes" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>Every captured frame is copied from the GPU and sent to the client, so the camera’s capture <code class="docutils literal notranslate"><span class="pre">width</span></code>/<code class="docutils literal notranslate"><span class="pre">height</span></code> and the sensor’s <code class="docutils literal notranslate"><span class="pre">capture-interval</span></code> set the cost on the sim side. Choose a capture resolution close to the stream resolution instead of downscaling a large image.</p></li>
+<li><p>A hardware encoder (<code class="docutils literal notranslate"><span class="pre">h264_nvenc</span></code>, <code class="docutils literal notranslate"><span class="pre">h264_qsv</span></code>, <code class="docutils literal notranslate"><span class="pre">h264_amf</span></code>) reduces CPU load. It must be supported by your GPU and FFmpeg build.</p></li>
+<li><p>The stream FPS is independent of the camera rate. If the camera delivers fewer images than <code class="docutils literal notranslate"><span class="pre">--fps</span></code>, the last frame is repeated to fill the gaps; new images are still sent immediately.</p></li>
+<li><p>On Windows, the script raises the system timer resolution to 1 ms while it runs, so frame pacing is accurate.</p></li>
+</ul>
+</section>
+<section id="using-rtsp-instead">
+<h2>Using RTSP instead<a class="headerlink" href="#using-rtsp-instead" title="Link to this heading"></a></h2>
+<p>QGC can also play RTSP streams. To publish an RTSP stream, run an RTSP server such as <a class="reference external" href="https://github.com/bluenviron/mediamtx">MediaMTX</a>, change the FFmpeg output in <code class="docutils literal notranslate"><span class="pre">build_ffmpeg_command()</span></code> to <code class="docutils literal notranslate"><span class="pre">-f</span> <span class="pre">rtsp</span> <span class="pre">rtsp://&lt;server&gt;:8554/airsim</span></code>, and set the QGC source to <strong>RTSP Video Stream</strong> with that URL. For a single QGC on the local network, the default UDP stream needs no extra server and has lower latency.</p>
+<hr class="docutils" />
+<p>Copyright (C) Microsoft Corporation.<br />
+Copyright (C) 2025 IAMAI CONSULTING CORP</p>
+<p>MIT License. All rights reserved.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="camera_streaming.html" class="btn btn-neutral float-left" title="Camera Streaming" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="segmentation.html" class="btn btn-neutral float-right" title="Segmentation" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright .</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

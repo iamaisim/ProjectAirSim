@@ -19,7 +19,7 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Segmentation" href="segmentation.html" />
+    <link rel="next" title="Camera Video Stream to QGroundControl" href="qgc_video_stream.html" />
     <link rel="prev" title="Camera Images Post processing using Neural Network models" href="camera_post_processing_with_nn.html" /> 
 </head>
 
@@ -96,6 +96,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#launching-the-sim-with-camera-streaming-on-azure-or-a-remote-compute-machine">Launching the sim with camera streaming on Azure or a remote compute machine</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="qgc_video_stream.html">Camera Video Stream to QGroundControl</a></li>
 <li class="toctree-l1"><a class="reference internal" href="segmentation.html">Segmentation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lidar.html">Lidar sensor</a></li>
 <li class="toctree-l1"><a class="reference internal" href="lidar.html#lidar-sensor-settings">Lidar sensor settings</a></li>
@@ -166,6 +167,7 @@
 <p>Project AirSim’s camera sensors that are used as inputs to autonomous algorithms provide the full set of pixel data for every image. However, there are also use cases for using cameras to provide continuous high resolution video streams for people to watch in real time. Trying to do this by capturing and transporting every pixel of every frame is inefficient and quickly hits performance/bandwidth limits.</p>
 <p>To enable camera streaming for live viewing in real-time as a more efficient h.264 compressed video stream sent by WebRTC protocol, Unreal provides the <a class="reference external" href="https://docs.unrealengine.com/4.27/en-US/SharingAndReleasing/PixelStreaming/">PixelStreaming</a> plugin. Project AirSim leverages PixelStreaming through camera sensors that can be configured as streaming cameras.</p>
 <p>To view the streams, a Node.js signalling web server is run to connect to the sim server’s PixelStreaming plugin and display the stream in a web browser. A web browser is used to display the stream because modern web browsers already have many optimizations for decoding h.264 WebRTC streams as a video player including hardware acceleration. This web stream player also captures the user’s keyboard and mouse inputs to proxy back to the sim server, so it can function as a remote interface to the sim’s viewport.</p>
+<p>To show a camera in QGroundControl instead, which cannot play WebRTC streams, see <a class="reference internal" href="qgc_video_stream.html"><span class="std std-doc">Camera Video Stream to QGroundControl</span></a>.</p>
 </section>
 <section id="configuring-streaming-cameras">
 <h2>Configuring streaming cameras<a class="headerlink" href="#configuring-streaming-cameras" title="Link to this heading"></a></h2>
@@ -268,7 +270,7 @@ Copyright (C) 2025 IAMAI CONSULTING CORP</p>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="camera_post_processing_with_nn.html" class="btn btn-neutral float-left" title="Camera Images Post processing using Neural Network models" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="segmentation.html" class="btn btn-neutral float-right" title="Segmentation" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="qgc_video_stream.html" class="btn btn-neutral float-right" title="Camera Video Stream to QGroundControl" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

@@ -1984,7 +1984,7 @@ Status World::Impl::SpawnObjectFromFile(const std::string& str_name,
   };
   Message message_response;
 
-  if ((status = pclient_->Request(str_parent_topic_ + "/SpawnObjectFromFile",
+  if ((status = pclient_->Request(str_parent_topic_ + "/spawnObjectFromFile",
                                   json_params, &message_response)) ==
       Status::OK) {
     ResponseMessage response_message;

@@ -9,6 +9,11 @@ Este directorio tiene tests para el cliente C++.
 | Mocked unit test | `cpp_client_mocked_unit_tests` | No | Valida el cliente C++ con NNG mockeado (`FakeNNGI`). |
 | Integration test | `cpp_client_unit_tests` | Si | Valida que el cliente C++ pueda conectarse a Unreal/ProjectAirSim real. |
 
+La suite mockeada verifica los mensajes de spawn y los parámetros de salida de
+21 APIs de `World`: valores recibidos, salidas omitidas, rechazo del servidor,
+respuestas malformadas y transporte desconectado. Los errores deben conservar
+el valor anterior de la salida.
+
 ## Compilar
 
 Desde la raiz del repo:

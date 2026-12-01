@@ -481,6 +481,145 @@ bool TestGetBuildCommitHashUsesExpectedServiceMethod() {
   return true;
 }
 
+bool TestWorldOutputParameters() {
+  TestEnvironment env;
+  if (!CreateWorld(&env)) return false;
+
+  std::string text = "unchanged";
+  std::int64_t time = -1;
+  float scalar = -1.0f;
+  int segmentation = -1;
+  asc::Vector3 wind{-1.0f, -2.0f, -3.0f};
+  asc::VecStr names = {"unchanged"};
+  std::vector<float> scale = {-1.0f, -2.0f, -3.0f};
+  const json pose = TransformResultJson();
+  const std::vector<float> rotation = {1, 0, 0, 0};
+  const std::vector<float> unit_scale = {1, 1, 1};
+
+  struct OutputCase {
+    std::string name;
+    json result;
+    std::function<asc::Status()> call;
+    std::function<asc::Status()> call_without_output;
+    std::function<json()> output;
+  };
+  const std::vector<OutputCase> cases = {
+      {"GetSimClockType", "steppable",
+       [&]() { return env.world->GetSimClockType(&text); },
+       [&]() { return env.world->GetSimClockType(nullptr); }, [&]() { return json(text); }},
+      {"GetSimTime", INT64_C(9007199254740993),
+       [&]() { return env.world->GetSimTime(&time); },
+       [&]() { return env.world->GetSimTime(nullptr); }, [&]() { return json(time); }},
+      {"Pause", "paused", [&]() { return env.world->Pause(&text); },
+       [&]() { return env.world->Pause(); }, [&]() { return json(text); }},
+      {"Resume", "running", [&]() { return env.world->Resume(&text); },
+       [&]() { return env.world->Resume(); }, [&]() { return json(text); }},
+      {"ContinueForSimTime", 2000,
+       [&]() { return env.world->ContinueForSimTime(100, true, &time); },
+       [&]() { return env.world->ContinueForSimTime(100, true, nullptr); },
+       [&]() { return json(time); }},
+      {"ContinueUntilSimTime", 3000,
+       [&]() { return env.world->ContinueUntilSimTime(3000, true, &time); },
+       [&]() { return env.world->ContinueUntilSimTime(3000, true, nullptr); },
+       [&]() { return json(time); }},
+      {"ContinueForNSteps", 4000,
+       [&]() { return env.world->ContinueForNSteps(4, true, &time); },
+       [&]() { return env.world->ContinueForNSteps(4, true, nullptr); },
+       [&]() { return json(time); }},
+      {"ContinueForSingleStep", 5000,
+       [&]() { return env.world->ContinueForSingleStep(true, &time); },
+       [&]() { return env.world->ContinueForSingleStep(true, nullptr); },
+       [&]() { return json(time); }},
+      {"GetSunlightIntensity", 42.5,
+       [&]() { return env.world->GetSunlightIntensity(&scalar); },
+       [&]() { return env.world->GetSunlightIntensity(nullptr); },
+       [&]() { return json(scalar); }},
+      {"GetCloudShadowStrength", 0.125,
+       [&]() { return env.world->GetCloudShadowStrength(&scalar); },
+       [&]() { return env.world->GetCloudShadowStrength(nullptr); },
+       [&]() { return json(scalar); }},
+      {"GetWindVelocity", json::array({1.25, -2.5, 3.75}),
+       [&]() { return env.world->GetWindVelocity(&wind); },
+       [&]() { return env.world->GetWindVelocity(nullptr); },
+       [&]() { return json::array({wind.x, wind.y, wind.z}); }},
+      {"ListActors", json::array({"Drone1", "Rover1"}),
+       [&]() { return env.world->ListActors(&names); },
+       [&]() { return env.world->ListActors(nullptr); }, [&]() { return json(names); }},
+      {"ListObjects", json::array({"Pad1", "Pad2"}),
+       [&]() { return env.world->ListObjects("Pad.*", &names); },
+       [&]() { return env.world->ListObjects("Pad.*", nullptr); },
+       [&]() { return json(names); }},
+      {"ListAssets", json::array({"BasicLandingPad"}),
+       [&]() { return env.world->ListAssets(".*", &names); },
+       [&]() { return env.world->ListAssets(".*", nullptr); },
+       [&]() { return json(names); }},
+      {"GetObjectScale", json::array({1.25, 0.75, 1.5}),
+       [&]() { return env.world->GetObjectScale("Pad1", &scale); },
+       [&]() { return env.world->GetObjectScale("Pad1", nullptr); },
+       [&]() { return json(scale); }},
+      {"SpawnObject", "Packaged_1",
+       [&]() { return env.world->SpawnObject("Pad", "BasicLandingPad", pose, unit_scale, false, &text); },
+       [&]() { return env.world->SpawnObject("Pad", "BasicLandingPad", pose, unit_scale, false); },
+       [&]() { return json(text); }},
+      {"SpawnObjectFromFile", "File_1",
+       [&]() { return env.world->SpawnObjectFromFile("Pad", "gltf", {0, 128, 255}, true, pose, unit_scale, false, &text); },
+       [&]() { return env.world->SpawnObjectFromFile("Pad", "gltf", {0, 128, 255}, true, pose, unit_scale, false); },
+       [&]() { return json(text); }},
+      {"SpawnObjectAtGeo", "PackagedGeo_1",
+       [&]() { return env.world->SpawnObjectAtGeo("Pad", "BasicLandingPad", 0, 0, 8, rotation, unit_scale, false, &text); },
+       [&]() { return env.world->SpawnObjectAtGeo("Pad", "BasicLandingPad", 0, 0, 8, rotation, unit_scale, false); },
+       [&]() { return json(text); }},
+      {"SpawnObjectFromFileAtGeo", "FileGeo_1",
+       [&]() { return env.world->SpawnObjectFromFileAtGeo("Pad", "gltf", {0, 128, 255}, true, 0, 0, 8, rotation, unit_scale, false, &text); },
+       [&]() { return env.world->SpawnObjectFromFileAtGeo("Pad", "gltf", {0, 128, 255}, true, 0, 0, 8, rotation, unit_scale, false); },
+       [&]() { return json(text); }},
+      {"GetSegmentationIDByName", 7,
+       [&]() { return env.world->GetSegmentationIDByName("Pad", true, &segmentation); },
+       [&]() { return env.world->GetSegmentationIDByName("Pad", true, nullptr); },
+       [&]() { return json(segmentation); }},
+      {"GetSurfaceElevationAtPoint", 12.5,
+       [&]() { return env.world->GetSurfaceElevationAtPoint(1, 2, &scalar); },
+       [&]() { return env.world->GetSurfaceElevationAtPoint(1, 2, nullptr); },
+       [&]() { return json(scalar); }},
+  };
+
+  int id = 0;
+  bool passed = true;
+  for (const auto& c : cases) {
+    fake_nngi::PushServiceResponse(SuccessResponse(id++, c.result));
+    passed = Expect(c.call() == asc::Status::OK && c.output() == c.result,
+                    c.name + ": copy the successful response into output") && passed;
+
+    fake_nngi::PushServiceResponse(SuccessResponse(id++, c.result));
+    passed = Expect(c.call_without_output() == asc::Status::OK,
+                    c.name + ": allow omitted output") && passed;
+
+    const json before = c.output();
+    fake_nngi::PushServiceResponse(ErrorResponse(id++, "Rejected output request"));
+    passed = Expect(c.call() == asc::Status::RejectedByServer && c.output() == before,
+                    c.name + ": preserve output on server rejection") && passed;
+
+    fake_nngi::PushServiceResponse(SuccessResponse(id++, json{{"invalid", true}}));
+    passed = Expect(c.call() == asc::Status::Failed && c.output() == before,
+                    c.name + ": reject malformed response without changing output") && passed;
+  }
+  for (const json& bad_wind : {json::array({1, 2}), json::array({1, "bad", 3})}) {
+    const json before = json::array({wind.x, wind.y, wind.z});
+    fake_nngi::PushServiceResponse(SuccessResponse(id++, bad_wind));
+    passed = Expect(env.world->GetWindVelocity(&wind) == asc::Status::Failed &&
+                        json::array({wind.x, wind.y, wind.z}) == before,
+                    "GetWindVelocity: validate all components before updating output") && passed;
+  }
+  env.client->Disconnect();
+  for (const auto& c : cases) {
+    const json before = c.output();
+    passed = Expect(c.call() == asc::Status::NotConnected && c.output() == before,
+                    c.name + ": preserve output on transport failure") && passed;
+  }
+  if (passed) std::cout << "[OK] 21 World output APIs: success, omitted output, rejection, malformed response and disconnected transport" << std::endl;
+  return passed;
+}
+
 bool TestWorldAPIsUseExpectedServiceMethods() {
   TestEnvironment env;
   if (!CreateWorld(&env)) return false;
@@ -1880,6 +2019,7 @@ int main() {
   failed += TestClientPublishSendsTopicMessage() ? 0 : 1;
   failed += TestClientTopicAndLifecycleAPIsUseExpectedMessages() ? 0 : 1;
   failed += TestWorldAPIsUseExpectedServiceMethods() ? 0 : 1;
+  failed += TestWorldOutputParameters() ? 0 : 1;
   failed += TestWorldConfigSpawnsSerializePosesAndBinaryFiles() ? 0 : 1;
   failed += TestWorldAttachesThroughDiscoveryWithoutLoading() ? 0 : 1;
   failed += TestDroneAPIsUseExpectedServiceMethods() ? 0 : 1;

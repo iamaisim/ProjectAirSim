@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- Optional `lumen-gi-enabled` / `lumen-reflections-enabled` camera capture settings so RGB captures match the viewport's Lumen GI and reflections by default ([#181](https://github.com/iamaisim/ProjectAirSim/pull/181))
+- Tile-map support classes (`ATileCameraActor`, `ATileHttpServerActor`, `UTileMercatorLibrary`) and documentation for use with QGroundControl custom maps ([#112](https://github.com/iamaisim/ProjectAirSim/pull/112))
+
+### Fixed
+- Other robots' weather actors are hidden from each robot's cameras so multi-robot weather no longer stacks in scene captures ([#243](https://github.com/iamaisim/ProjectAirSim/pull/243))
+
 ## [1.1.0] - 2026-09-24
 
 ### Added

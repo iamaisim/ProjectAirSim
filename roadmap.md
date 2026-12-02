@@ -34,9 +34,6 @@ removed from this page.
 
 | Item | Type | Status | Notes |
 |---|---|---|---|
-| [#181 Lumen GI / reflections camera capture settings](https://github.com/iamaisim/ProjectAirSim/pull/181) | PR | In review | Labels: `camera`. |
-| [#243 Hide other robots' weather actors from each robot's cameras](https://github.com/iamaisim/ProjectAirSim/pull/243) | PR | In review | |
-| [#112 Tile actors docs](https://github.com/iamaisim/ProjectAirSim/pull/112) | PR | In review | Labels: `px4`. |
 | Fisheye and lens distortion camera models | — | Proposal | Camera lens models (for example Brown-Conrady and fisheye, including fields of view above 180°) with real intrinsics, published consistently in camera info. References: Brown-Conrady radial-tangential distortion and OpenCV's fisheye (Kannala-Brandt / equidistant) camera model; the unified camera model and its double-sphere extension; ROS `sensor_msgs/CameraInfo` distortion models (`plumb_bob`, `rational_polynomial`, `equidistant`). Open-source reference models and implementations exist for this; contributions building on them are welcome. |
 
 ## 4. AI training and evaluation

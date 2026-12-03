@@ -13,6 +13,7 @@ namespace {
 struct FEntry {
   FGuid Handle;
   TSharedRef<IPASSceneConnector> Connector;
+  TSharedPtr<FJsonObject> DefaultConfig;
 };
 struct FActive {
   FName Id;
@@ -21,6 +22,53 @@ struct FActive {
 TMap<FName, FEntry> Registry;
 TArray<FActive> Active;
 uint64 NextLoadId = 0;
+
+// Read IDs from tokens because deserialization collapses duplicate keys. Reuse the
+// same set for default injection rather than validating the parsed keys again.
+bool CollectUniqueConnectorIdsInText(const FString& Text,
+                                    TSet<FName>& ConfigIds, FString& Error) {
+  ConfigIds.Reset();
+  auto Reader = TJsonReaderFactory<>::Create(Text);
+  EJsonNotation Notation;
+  constexpr int32 PluginConfigDepth = 2;
+  int32 Depth = 0;
+  bool InPlugins = false;
+  while (Reader->ReadNext(Notation)) {
+    const bool IsContainerEnd = Notation == EJsonNotation::ObjectEnd ||
+                                Notation == EJsonNotation::ArrayEnd;
+    const bool IsContainerStart = Notation == EJsonNotation::ObjectStart ||
+                                  Notation == EJsonNotation::ArrayStart;
+    if (InPlugins && Depth == PluginConfigDepth && !IsContainerEnd) {
+      const FName Id(*Reader->GetIdentifier());
+      if (ConfigIds.Contains(Id)) {
+        Error = TEXT("Duplicate connector configuration: ") + Reader->GetIdentifier();
+        return false;
+      }
+      ConfigIds.Add(Id);
+    }
+    if (IsContainerStart) {
+      ++Depth;
+      if (Depth == PluginConfigDepth && Notation == EJsonNotation::ObjectStart &&
+          Reader->GetIdentifier() == TEXT("plugins-config")) {
+        InPlugins = true;
+      }
+    } else if (IsContainerEnd) {
+      if (Depth == PluginConfigDepth) InPlugins = false;
+      --Depth;
+    }
+  }
+  return true;
+}
+
+void ApplyMissingConnectorDefaults(FJsonObject& PluginConfig,
+                                   const TSet<FName>& ExplicitConfigIds) {
+  for (const auto& Pair : Registry) {
+    if (Pair.Value.DefaultConfig.IsValid() &&
+        !ExplicitConfigIds.Contains(Pair.Key)) {
+      PluginConfig.SetObjectField(Pair.Key.ToString(), Pair.Value.DefaultConfig);
+    }
+  }
+}
 
 bool Parse(const FString& Text, TSharedPtr<FJsonObject>& PluginConfig,
            FString& Error) {
@@ -37,8 +85,13 @@ bool Parse(const FString& Text, TSharedPtr<FJsonObject>& PluginConfig,
       Error = TEXT("plugins-config must be an object");
       return false;
     }
-    PluginConfig = *Object;
+    PluginConfig->Values = (*Object)->Values;
   }
+
+  TSet<FName> ExplicitConfigIds;
+  if (!CollectUniqueConnectorIdsInText(Text, ExplicitConfigIds, Error))
+    return false;
+  ApplyMissingConnectorDefaults(*PluginConfig, ExplicitConfigIds);
   return true;
 }
 
@@ -64,7 +117,8 @@ void UnloadActive(int32 Index) {
 }  // namespace
 
 FGuid FPASSceneConnectors::RegisterConnector(
-    FName Id, TSharedRef<IPASSceneConnector> Connector) {
+    FName Id, TSharedRef<IPASSceneConnector> Connector,
+    TSharedPtr<FJsonObject> DefaultConfig) {
   check(IsInGameThread());
   if (Id.IsNone() || Registry.Contains(Id)) {
     UE_LOG(LogPASConnector, Error, TEXT("Duplicate/empty connector id: %s"),
@@ -72,7 +126,7 @@ FGuid FPASSceneConnectors::RegisterConnector(
     return {};
   }
   const FGuid Handle = FGuid::NewGuid();
-  Registry.Add(Id, {Handle, Connector});
+  Registry.Add(Id, {Handle, Connector, DefaultConfig});
   UE_LOG(LogPASConnector, Display, TEXT("Registered %s"), *Id.ToString());
   return Handle;
 }
@@ -130,13 +184,21 @@ bool FPASSceneConnectors::ValidateConfig(const FString& SceneJson,
   return true;
 }
 
-bool FPASSceneConnectors::ApplyConfig(UWorld* World, const FString& SceneJson,
-                                      FString& Error) {
+bool FPASSceneConnectors::ApplyConfig(const FPASSceneConnectorContext& Input,
+                                      const FString& SceneJson, FString& Error) {
   check(IsInGameThread());
   if (!ValidateConfig(SceneJson, Error)) return false;
+  UWorld* World = Input.World;
+  if (Active.ContainsByPredicate([World](const FActive& Item) {
+        return Item.Context.World == World;
+      })) {
+    Error = TEXT("Unload the current scene before applying another configuration");
+    return false;
+  }
   TSharedPtr<FJsonObject> PluginConfig;
   if (!Parse(SceneJson, PluginConfig, Error)) return false;
-  const FPASSceneConnectorContext Context{World, ++NextLoadId};
+  FPASSceneConnectorContext Context = Input;
+  Context.LoadId = ++NextLoadId;
   for (const auto& Pair : PluginConfig->Values) {
     const FName Id(*Pair.Key);
     const auto Connector = Registry.FindChecked(Id).Connector;
@@ -145,8 +207,7 @@ bool FPASSceneConnectors::ApplyConfig(UWorld* World, const FString& SceneJson,
     FString Detail;
     bool Applied = false;
     try {
-      Applied =
-          Connector->ApplyConfig(Context, *Pair.Value->AsObject(), Detail);
+      Applied = Connector->ApplyConfig(Context, *Pair.Value->AsObject(), Detail);
     } catch (const std::exception& Exception) {
       Detail = UTF8_TO_TCHAR(Exception.what());
     } catch (...) {
@@ -154,10 +215,8 @@ bool FPASSceneConnectors::ApplyConfig(UWorld* World, const FString& SceneJson,
     }
     if (!Applied) {
       Error = Pair.Key + TEXT(": ") +
-              (Detail.IsEmpty() ? TEXT("Configuration application failed")
-                                : Detail);
-      UE_LOG(LogPASConnector, Warning, TEXT("load=%llu %s"), Context.LoadId,
-             *Error);
+              (Detail.IsEmpty() ? TEXT("Configuration application failed") : Detail);
+      UE_LOG(LogPASConnector, Warning, TEXT("load=%llu %s"), Context.LoadId, *Error);
       UnloadScene(World);
       return false;
     }

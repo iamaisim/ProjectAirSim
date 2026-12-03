@@ -12,6 +12,11 @@
 	],
 	"Plugins": [
 		{
+			"Name": "AirSimStudio",
+			"Enabled": true,
+			"Optional": true
+		},
+		{
 			"Name": "ProjectAirSim",
 			"Enabled": true
 		},

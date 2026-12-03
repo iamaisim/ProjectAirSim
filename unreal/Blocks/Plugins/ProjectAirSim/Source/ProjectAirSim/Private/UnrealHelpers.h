@@ -59,7 +59,7 @@ class UnrealHelpers : public UBlueprintFunctionLibrary {
     // First, check if name is a key in the scene object map
     if (SceneObjectMapPtr) {
       auto ActorLookupResult = SceneObjectMapPtr->Find(name);
-      if (ActorLookupResult) {
+      if (ActorLookupResult && IsValid(*ActorLookupResult) && !IsActorExcluded(*ActorLookupResult)) {
         return static_cast<T*>(*ActorLookupResult);
       }
     }
@@ -71,6 +71,7 @@ class UnrealHelpers : public UBlueprintFunctionLibrary {
 
     TArray<AActor*> AllActorsMatchingName;
     for (AActor* CurActor : AllActorsMatchingClass) {
+      if (IsActorExcluded(CurActor)) continue;
       FString CurActorName = CurActor->GetName();
       if (CurActorName.Contains(name) || CurActor->ActorHasTag(FName(*name))) {
         AllActorsMatchingName.Add(CurActor);
@@ -101,6 +102,8 @@ class UnrealHelpers : public UBlueprintFunctionLibrary {
     UGameplayStatics::GetAllActorsOfClass(context, T::StaticClass(),
                                           foundActors);
   }
+
+  static bool IsActorExcluded(const AActor* Actor);
 
   static std::vector<std::string> ListMatchingActors(
       UWorld* unreal_world, const std::string& name_regex);
@@ -247,6 +250,9 @@ class UnrealHelpers : public UBlueprintFunctionLibrary {
 
   static TimeNano DeltaTimeToNanos(float DeltaTime);
 
+  // Schedule a fresh full GC on a normal engine tick. Workers wait for full
+  // completion; game-thread callers only schedule it and never block. The
+  // engine must keep ticking while a worker waits.
   static void ForceUnrealGarbageCollection();
 
   // Function for interacting with Unreal Objects

@@ -4,15 +4,25 @@
 // MIT License. All rights reserved.
 
 #include "UnrealHelpers.h"
+#include "ProjectAirSimActorTags.h"
+#include "UnrealCompatibility.h"
 
 #include "AssetRegistry/IAssetRegistry.h"
+#include "Containers/Ticker.h"
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
+#include "HAL/Event.h"
 #include "HAL/PlatformMisc.h"
 #include "LandscapeComponent.h"
 #include "ProceduralMeshComponent.h"
+#include "UObject/UObjectGlobals.h"
 
 namespace {
+
+struct FGarbageCollectionCompletion {
+  FEventRef Event{EEventMode::ManualReset};
+  FDelegateHandle Handle;
+};
 
 bool IsProjectAirSimCi() {
   return !FPlatformMisc::GetEnvironmentVariable(TEXT("PROJECTAIRSIM_CI"))
@@ -191,6 +201,7 @@ bool UnrealHelpers::GenerateActorMap(UWorld* unreal_world,
     for (TActorIterator<AActor> actorIterator(unreal_world); actorIterator;
          ++actorIterator) {
       AActor* actor = *actorIterator;
+      if (actor->ActorHasTag(ProjectAirSimActorTags::ExcludeFromSceneQueries)) continue;
       FString name = *actor->GetName();
 
       scene_object_map.Add(name, actor);
@@ -215,6 +226,7 @@ std::vector<std::string> UnrealHelpers::ListMatchingActors(
   // level instead of the DynamicSourceLevels where all of the actors are
   for (AActor* actor :
        FActorRange(unreal_world, EActorIteratorFlags::SkipPendingKill)) {
+    if (actor->ActorHasTag(ProjectAirSimActorTags::ExcludeFromSceneQueries)) continue;
     auto name = std::string(TCHAR_TO_UTF8(*actor->GetName()));
     bool match = std::regex_match(name, compiledRegex);
     if (match) results.push_back(name);
@@ -526,11 +538,31 @@ void UnrealHelpers::ForceUnrealGarbageCollection() {
   UnrealLogger::Log(projectairsim::LogLevel::kTrace,
                     TEXT("[UnrealHelpers] Forcing Unreal garbage collection "
                          "before loading new scene."));
-  // Store last GC frame counter
-  auto prev_gc_frame = GLastGCFrame;
-
-  // Set request for Unreal garbage collection to clear destroyed actors
-  RunCommandOnGameThread([]() { GEngine->ForceGarbageCollection(true); }, true);
+  const auto Completion =
+      MakeShared<FGarbageCollectionCompletion, ESPMode::ThreadSafe>();
+  // Task-graph callbacks can run while GC pumps rendering tasks. Request a
+  // fresh pass on a normal engine tick, never inside an already active GC.
+  FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+      [Completion](float) {
+        if (!IsInGameThread() || IsGarbageCollecting() ||
+            IsIncrementalPurgePending()) return true;
+        // An older suspended incremental cycle can finish before the fresh
+        // forced pass. Its completion must not release this request's wait.
+#if UE_IS_5_7_OR_5_8
+        if (IsIncrementalReachabilityAnalysisPending()) return true;
+#endif
+        Completion->Handle =
+            FCoreUObjectDelegates::GarbageCollectComplete.AddLambda([Completion]() {
+              // Keep the event alive even when removing this callback releases
+              // its captured state and the waiting worker resumes immediately.
+              const auto KeepAlive = Completion;
+              FCoreUObjectDelegates::GarbageCollectComplete.Remove(
+                  Completion->Handle);
+              KeepAlive->Event->Trigger();
+            });
+        GEngine->ForceGarbageCollection(true);
+        return false;
+      }));
 
   if (IsInGameThread()) {
     UnrealLogger::Log(
@@ -539,10 +571,9 @@ void UnrealHelpers::ForceUnrealGarbageCollection() {
              "game thread, so unable to wait until it completes before "
              "continuing. GC will be done at the next chance Unreal allows."));
   } else {
-    // Wait until GC has actually occurred by watching update to GLastGCFrame
-    while (GLastGCFrame == prev_gc_frame) {
-      std::this_thread::yield();
-    }
+    // GLastGCFrame changes at GC start. Only the full completion delegate is
+    // a safe boundary for loading assets or reusing destroyed actor names.
+    Completion->Event->Wait();
 
     UnrealLogger::Log(
         projectairsim::LogLevel::kTrace,
@@ -605,4 +636,8 @@ int UnrealHelpers::GetIntPropertyValue(AActor* actor, FName propertyName,
     return value;
   }
   return default_val;
+}
+
+bool UnrealHelpers::IsActorExcluded(const AActor* Actor) {
+  return !IsValid(Actor) || Actor->ActorHasTag(ProjectAirSimActorTags::ExcludeFromSceneQueries);
 }

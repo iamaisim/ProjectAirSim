@@ -450,14 +450,20 @@ void AUnrealSimLoader::LoadUnrealScene() {
             UnrealSimTopicData->SetTopicPublishedCallback(Scene);
           }
         }
+        FPASSceneConnectorContext Context;
+        Context.World = UnrealWorld;
+        const auto& Geo = Scene.GetHomeGeoPoint().geo_point;
+        Context.HomeGeoPoint = FVector(Geo.latitude, Geo.longitude, Geo.altitude);
+        Context.bVRMode = Scene.GetVRMode();
+        Context.bDefaultScene =
+            SimServer->GetSceneConfigJSON() ==
+            SimServer->GetSimulator()->GetDefaultSceneConfigJSON();
         ConnectorsApplied = FPASSceneConnectors::ApplyConfig(
-            UnrealWorld, UTF8_TO_TCHAR(SimServer->GetSceneConfigJSON().c_str()),
-            ConnectorError);
+            Context, UTF8_TO_TCHAR(SimServer->GetSceneConfigJSON().c_str()), ConnectorError);
       },
       true);
   if (!ConnectorsApplied) {
     if (ConnectorError.IsEmpty()) ConnectorError = TEXT("Scene connector application failed");
-    // Remove partially loaded external actors before SimServer's default recovery.
     UnloadUnrealScene();
     throw projectairsim::Error(TCHAR_TO_UTF8(*ConnectorError));
   }

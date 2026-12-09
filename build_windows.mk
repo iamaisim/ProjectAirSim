@@ -62,6 +62,13 @@ CMAKE_BUILD_DIR = build\win64\$(PAS_TOOLCHAIN_ID)
 !else
 CMAKE_BUILD_DIR = build\win64\system
 !endif
+# Make UnrealBuildTool use the same MSVC toolset build.cmd selected for CMake;
+# otherwise UBT picks the newest installed toolset (e.g. 14.44 for UE 5.2).
+!ifdef MSVC_TOOLS_VERSION
+UBT_TOOLCHAIN_ARG = "-CompilerVersion=$(MSVC_TOOLS_VERSION)"
+!else
+UBT_TOOLCHAIN_ARG =
+!endif
 !ifndef CMAKE_EXTRA_ARGS
 CMAKE_EXTRA_ARGS =
 !endif
@@ -199,9 +206,9 @@ blocks_debuggame: simlibs_debug
 !else
 	@echo UE_ROOT env variable set to: %%UE_ROOT%%
 	"%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" Blocks Win64 DebugGame \
-		-project="%CD%\unreal\Blocks\Blocks.uproject"
+		-project="%CD%\unreal\Blocks\Blocks.uproject" $(UBT_TOOLCHAIN_ARG)
 	"%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" BlocksEditor Win64 DebugGame \
-		-project="%CD%\unreal\Blocks\Blocks.uproject"
+		-project="%CD%\unreal\Blocks\Blocks.uproject" $(UBT_TOOLCHAIN_ARG)
 !endif
 
 .PHONY: blocks_development
@@ -215,7 +222,7 @@ blocks_development: simlibs_release
 !else
 	@echo UE_ROOT env variable set to: %%UE_ROOT%%
 	"%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" Blocks Win64 Development \
-		-project="%CD%\unreal\Blocks\Blocks.uproject"
+		-project="%CD%\unreal\Blocks\Blocks.uproject" $(UBT_TOOLCHAIN_ARG)
 !endif
 
 .PHONY: blocks_shipping
@@ -229,7 +236,7 @@ blocks_shipping: simlibs_release
 !else
 	@echo UE_ROOT env variable set to: %%UE_ROOT%%
 	"%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" Blocks Win64 Shipping \
-		-project="%CD%\unreal\Blocks\Blocks.uproject"
+		-project="%CD%\unreal\Blocks\Blocks.uproject" $(UBT_TOOLCHAIN_ARG)
 !endif
 
 # Cooking content uses Development Editor so packaging DebugGame needs both Debug and Release sim libs builds

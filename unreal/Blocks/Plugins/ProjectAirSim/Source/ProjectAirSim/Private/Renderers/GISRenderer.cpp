@@ -103,13 +103,13 @@ UTexture2D* AGISRenderer::ConvertTextureToUnrealTexture(
                   TextureData.buffer.size());
   Mip.BulkData.Unlock();
 
+// Windows headers may define UpdateResource as a macro; hide it only for this
+// call and restore the previous state (defined or not) so it cannot leak into
+// later files of a unity build.
+#pragma push_macro("UpdateResource")
 #undef UpdateResource
   Texture->UpdateResource();
-#ifdef UNICODE
-#define UpdateResource UpdateResourceW
-#else
-#define UpdateResource UpdateResourceA
-#endif  // !UNICODE
+#pragma pop_macro("UpdateResource")
 
   return Texture;
 }

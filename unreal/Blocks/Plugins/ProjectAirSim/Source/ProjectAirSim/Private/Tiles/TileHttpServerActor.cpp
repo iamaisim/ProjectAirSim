@@ -1,4 +1,5 @@
 #include "Tiles/TileHttpServerActor.h"
+#include "UnrealCompatibility.h"
 
 #include "Async/Async.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -59,7 +60,13 @@ void ATileHttpServerActor::StartServer() {
 
   const FString Route = FString::Printf(TEXT("%s/:z/:x/:y"), *RoutePrefix);
   TWeakObjectPtr<ATileHttpServerActor> WeakThis(this);
+  // UE 5.2 declares FHttpRequestHandler as a TFunction; newer engines use a
+  // TDelegate.
+#if UE_IS_5_2
+  const FHttpRequestHandler Handler = FHttpRequestHandler(
+#else
   const FHttpRequestHandler Handler = FHttpRequestHandler::CreateLambda(
+#endif
       [WeakThis](const FHttpServerRequest& Request,
                  const FHttpResultCallback& OnComplete) {
         if (!WeakThis.IsValid()) {

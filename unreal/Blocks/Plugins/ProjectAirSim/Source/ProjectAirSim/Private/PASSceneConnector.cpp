@@ -155,14 +155,16 @@ bool FPASSceneConnectors::ValidateConfig(const FString& SceneJson,
   TSharedPtr<FJsonObject> PluginConfig;
   if (!Parse(SceneJson, PluginConfig, Error)) return false;
   for (const auto& Pair : PluginConfig->Values) {
-    const FName Id(*Pair.Key);
+    // UE 5.8 stores JSON keys as TSharedString; FString works on all engines.
+    const FString Key(*Pair.Key);
+    const FName Id(*Key);
     const FEntry* Entry = Registry.Find(Id);
     if (!Entry) {
-      Error = TEXT("Unknown connector: ") + Pair.Key;
+      Error = TEXT("Unknown connector: ") + Key;
       return false;
     }
     if (Pair.Value->Type != EJson::Object) {
-      Error = Pair.Key + TEXT(" configuration must be an object");
+      Error = Key + TEXT(" configuration must be an object");
       return false;
     }
     FString Detail;
@@ -175,7 +177,7 @@ bool FPASSceneConnectors::ValidateConfig(const FString& SceneJson,
       Detail = TEXT("Unknown exception during validation");
     }
     if (!Valid) {
-      Error = Pair.Key + TEXT(": ") +
+      Error = Key + TEXT(": ") +
               (Detail.IsEmpty() ? TEXT("Configuration rejected") : Detail);
       UE_LOG(LogPASConnector, Warning, TEXT("Validation failed: %s"), *Error);
       return false;
@@ -200,7 +202,9 @@ bool FPASSceneConnectors::ApplyConfig(const FPASSceneConnectorContext& Input,
   FPASSceneConnectorContext Context = Input;
   Context.LoadId = ++NextLoadId;
   for (const auto& Pair : PluginConfig->Values) {
-    const FName Id(*Pair.Key);
+    // UE 5.8 stores JSON keys as TSharedString; FString works on all engines.
+    const FString Key(*Pair.Key);
+    const FName Id(*Key);
     const auto Connector = Registry.FindChecked(Id).Connector;
     // Include the failing connector: it may have already created resources.
     Active.Add({Id, Context});
@@ -214,13 +218,13 @@ bool FPASSceneConnectors::ApplyConfig(const FPASSceneConnectorContext& Input,
       Detail = TEXT("Unknown exception during application");
     }
     if (!Applied) {
-      Error = Pair.Key + TEXT(": ") +
+      Error = Key + TEXT(": ") +
               (Detail.IsEmpty() ? TEXT("Configuration application failed") : Detail);
       UE_LOG(LogPASConnector, Warning, TEXT("load=%llu %s"), Context.LoadId, *Error);
       UnloadScene(World);
       return false;
     }
-    UE_LOG(LogPASConnector, Display, TEXT("%s load=%llu applied"), *Pair.Key,
+    UE_LOG(LogPASConnector, Display, TEXT("%s load=%llu applied"), *Key,
            Context.LoadId);
   }
   return true;

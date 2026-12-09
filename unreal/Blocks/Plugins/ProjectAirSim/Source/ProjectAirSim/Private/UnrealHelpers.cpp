@@ -534,6 +534,18 @@ TimeNano UnrealHelpers::DeltaTimeToNanos(float DeltaTime) {
   return dt_nanos;
 }
 
+namespace {
+// UE 5.2 has no GarbageCollectComplete delegate. With a forced full purge its
+// PostGarbageCollect delegate is broadcast after the purge has completed.
+FSimpleMulticastDelegate& PASGarbageCollectCompleteDelegate() {
+#if UE_IS_5_2
+  return FCoreUObjectDelegates::GetPostGarbageCollect();
+#else
+  return FCoreUObjectDelegates::GarbageCollectComplete;
+#endif
+}
+}  // namespace
+
 void UnrealHelpers::ForceUnrealGarbageCollection() {
   UnrealLogger::Log(projectairsim::LogLevel::kTrace,
                     TEXT("[UnrealHelpers] Forcing Unreal garbage collection "
@@ -552,11 +564,11 @@ void UnrealHelpers::ForceUnrealGarbageCollection() {
         if (IsIncrementalReachabilityAnalysisPending()) return true;
 #endif
         Completion->Handle =
-            FCoreUObjectDelegates::GarbageCollectComplete.AddLambda([Completion]() {
+            PASGarbageCollectCompleteDelegate().AddLambda([Completion]() {
               // Keep the event alive even when removing this callback releases
               // its captured state and the waiting worker resumes immediately.
               const auto KeepAlive = Completion;
-              FCoreUObjectDelegates::GarbageCollectComplete.Remove(
+              PASGarbageCollectCompleteDelegate().Remove(
                   Completion->Handle);
               KeepAlive->Event->Trigger();
             });

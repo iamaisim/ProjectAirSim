@@ -186,7 +186,7 @@ set(JSBSIM_PATCH_SCRIPT ${CMAKE_BINARY_DIR}/cmake/PatchJsbsim.cmake)
 
 # Fixed Rascal model version - update deliberately so packaged builds remain
 # reproducible even if the upstream default branch changes.
-set(RASCAL_MODEL_FIXED_COMMIT "6c2b8393ac69b6ae6b8e5588a28bc2facc5bba08")
+set(RASCAL_MODEL_FIXED_COMMIT "e1a9eeacc8085e11df6bdb658c20f5e25b2fe53b")
 set(RASCAL_MODEL_SRC_DIR ${CMAKE_BINARY_DIR}/_deps/rascal-model/src/rascal-model)
 
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/cmake)
@@ -391,7 +391,7 @@ ExternalProject_Add(jsbsim-repo
 
 message("Setting up [rascal-model] dependency as an external project...")
 ExternalProject_Add(rascal-model
-    GIT_REPOSITORY    https://github.com/Auterion/FlightGear-Rascal.git
+    GIT_REPOSITORY    https://github.com/iamaisim/FlightGear-Rascal.git
     GIT_TAG           ${RASCAL_MODEL_FIXED_COMMIT}
     GIT_CONFIG        "advice.detachedHead=false"
     PREFIX            ${CMAKE_BINARY_DIR}/_deps/rascal-model

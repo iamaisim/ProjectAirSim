@@ -174,10 +174,13 @@
 </pre></div>
 </div>
 <p>Find the latest stable release from <a class="reference external" href="https://github.com/PX4/PX4-Autopilot/releases">https://github.com/PX4/PX4-Autopilot/releases</a>
-and checkout the source code matching that release, for example:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">git</span> <span class="n">checkout</span> <span class="n">v1</span><span class="mf">.12.3</span>
+and checkout the source code matching that release. Project AirSim is verified with <code class="docutils literal notranslate"><span class="pre">v1.12.3</span></code> and <code class="docutils literal notranslate"><span class="pre">v1.18.0</span></code>
+(see <a class="reference internal" href="px4.html#supported-versions-of-px4"><span class="std std-ref">Supported versions of PX4</span></a>), for example:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">git</span> <span class="n">checkout</span> <span class="n">v1</span><span class="mf">.18.0</span>
 </pre></div>
 </div>
+<p>PX4 v1.18.0 needs the Python package <code class="docutils literal notranslate"><span class="pre">kconfiglib</span></code>. If the build stops with
+<code class="docutils literal notranslate"><span class="pre">kconfiglib</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">installed</span> <span class="pre">or</span> <span class="pre">not</span> <span class="pre">in</span> <span class="pre">PATH</span></code>, run <code class="docutils literal notranslate"><span class="pre">pip3</span> <span class="pre">install</span> <span class="pre">kconfiglib</span></code> and build again.</p>
 <p>Now to build it you will need the right tools.</p>
 </section>
 <section id="px4-build-tools">

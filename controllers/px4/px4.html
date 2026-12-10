@@ -166,7 +166,33 @@
 <p><strong>Warning</strong>: While all releases of Project AirSim support PX4, setting up PX4 is not trivial. It may be easier to start with <a class="reference internal" href="../simple_flight.html"><span class="std std-doc">Simple Flight</span></a>, the flight controller that comes with Project AirSim, before attempting to use PX4.</p>
 <section id="supported-versions-of-px4">
 <h2>Supported versions of PX4<a class="headerlink" href="#supported-versions-of-px4" title="Link to this heading"></a></h2>
-<p>Project AirSim supports PX4 v1.12.3. Other versions may work but are unsupported.</p>
+<p>Project AirSim uses the same simulator code and robot configuration for these
+PX4 versions. SITL connects through <code class="docutils literal notranslate"><span class="pre">simulator_mavlink</span></code> over TCP port 4560, and
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">px4_sitl</span> <span class="pre">none_iris</span></code> starts the generic Iris quadrotor
+(<code class="docutils literal notranslate"><span class="pre">SYS_AUTOSTART=10016</span></code>) in each of them.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>PX4 version</p></th>
+<th class="head"><p>Status</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>v1.18.0</p></td>
+<td><p>SITL quadrotor flight (arm, takeoff, climb, land) verified on Ubuntu 22.04 with UE 5.2.1 and UE 5.8.2</p></td>
+</tr>
+<tr class="row-odd"><td><p>v1.12.3</p></td>
+<td><p>SITL quadrotor flight (arm, takeoff, land) verified on Ubuntu 22.04 with UE 5.8.2; JSBSim Rascal 110 runway takeoff verified with UE 5.2.1 and UE 5.8.2</p></td>
+</tr>
+</tbody>
+</table>
+<p>Other versions may work but are unsupported.</p>
+<p>To switch versions, keep one PX4 checkout (or <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">worktree</span></code>) per release, and
+run <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">px4_sitl</span> <span class="pre">none_iris</span></code> from the checkout you want. Project AirSim needs
+no configuration change.</p>
+<p>Note: PX4 sets its home position before its pre-arm checks pass. If a client
+arms right after loading the scene, PX4 may reject the request
+(<code class="docutils literal notranslate"><span class="pre">Arming</span> <span class="pre">denied:</span> <span class="pre">Resolve</span> <span class="pre">system</span> <span class="pre">health</span> <span class="pre">failures</span> <span class="pre">first</span></code>), and <code class="docutils literal notranslate"><span class="pre">arm()</span></code> returns
+<code class="docutils literal notranslate"><span class="pre">False</span></code>. Check the return value of <code class="docutils literal notranslate"><span class="pre">arm()</span></code> before you take off.</p>
 </section>
 <section id="software-in-the-loop-sitl">
 <h2>Software-In-The-Loop (SITL)<a class="headerlink" href="#software-in-the-loop-sitl" title="Link to this heading"></a></h2>

@@ -11,10 +11,14 @@ cd PX4-Autopilot
 ```
 
 Find the latest stable release from [https://github.com/PX4/PX4-Autopilot/releases](https://github.com/PX4/PX4-Autopilot/releases)
-    and checkout the source code matching that release, for example:
+    and checkout the source code matching that release. Project AirSim is verified with `v1.12.3` and `v1.18.0`
+(see [Supported versions of PX4](px4.md#supported-versions-of-px4)), for example:
 ```
-git checkout v1.12.3
+git checkout v1.18.0
 ```
+
+PX4 v1.18.0 needs the Python package `kconfiglib`. If the build stops with
+`kconfiglib is not installed or not in PATH`, run `pip3 install kconfiglib` and build again.
 
 Now to build it you will need the right tools.
 

@@ -43,6 +43,7 @@ add_executable(
     gtest_airspeed.cpp
     gtest_barometer.cpp
     gtest_magnetometer.cpp
+    gtest_earth_utils.cpp
     gtest_battery.cpp
     gtest_actuator.cpp
     gtest_gimbal.cpp

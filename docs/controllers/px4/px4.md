@@ -6,7 +6,26 @@ The [PX4 Autopilot software stack](http://github.com/px4/firmware) is a very pop
 
 ## Supported versions of PX4
 
-Project AirSim supports PX4 v1.12.3. Other versions may work but are unsupported.
+Project AirSim uses the same simulator code and robot configuration for these
+PX4 versions. SITL connects through `simulator_mavlink` over TCP port 4560, and
+`make px4_sitl none_iris` starts the generic Iris quadrotor
+(`SYS_AUTOSTART=10016`) in each of them.
+
+| PX4 version | Status |
+|---|---|
+| v1.18.0 | SITL quadrotor flight (arm, takeoff, climb, land) verified on Ubuntu 22.04 with UE 5.2.1 and UE 5.8.2 |
+| v1.12.3 | SITL quadrotor flight (arm, takeoff, land) verified on Ubuntu 22.04 with UE 5.8.2; JSBSim Rascal 110 runway takeoff verified with UE 5.2.1 and UE 5.8.2 |
+
+Other versions may work but are unsupported.
+
+To switch versions, keep one PX4 checkout (or `git worktree`) per release, and
+run `make px4_sitl none_iris` from the checkout you want. Project AirSim needs
+no configuration change.
+
+Note: PX4 sets its home position before its pre-arm checks pass. If a client
+arms right after loading the scene, PX4 may reject the request
+(`Arming denied: Resolve system health failures first`), and `arm()` returns
+`False`. Check the return value of `arm()` before you take off.
 
 ## Software-In-The-Loop (SITL)
 

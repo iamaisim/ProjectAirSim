@@ -2,8 +2,12 @@
 #include <ProjectAirSimMessage/request_message.hpp>
 #include <ProjectAirSimMessage/response_message.hpp>
 
+#include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <map>
@@ -477,6 +481,145 @@ bool TestGetBuildCommitHashUsesExpectedServiceMethod() {
   return true;
 }
 
+bool TestWorldOutputParameters() {
+  TestEnvironment env;
+  if (!CreateWorld(&env)) return false;
+
+  std::string text = "unchanged";
+  std::int64_t time = -1;
+  float scalar = -1.0f;
+  int segmentation = -1;
+  asc::Vector3 wind{-1.0f, -2.0f, -3.0f};
+  asc::VecStr names = {"unchanged"};
+  std::vector<float> scale = {-1.0f, -2.0f, -3.0f};
+  const json pose = TransformResultJson();
+  const std::vector<float> rotation = {1, 0, 0, 0};
+  const std::vector<float> unit_scale = {1, 1, 1};
+
+  struct OutputCase {
+    std::string name;
+    json result;
+    std::function<asc::Status()> call;
+    std::function<asc::Status()> call_without_output;
+    std::function<json()> output;
+  };
+  const std::vector<OutputCase> cases = {
+      {"GetSimClockType", "steppable",
+       [&]() { return env.world->GetSimClockType(&text); },
+       [&]() { return env.world->GetSimClockType(nullptr); }, [&]() { return json(text); }},
+      {"GetSimTime", INT64_C(9007199254740993),
+       [&]() { return env.world->GetSimTime(&time); },
+       [&]() { return env.world->GetSimTime(nullptr); }, [&]() { return json(time); }},
+      {"Pause", "paused", [&]() { return env.world->Pause(&text); },
+       [&]() { return env.world->Pause(); }, [&]() { return json(text); }},
+      {"Resume", "running", [&]() { return env.world->Resume(&text); },
+       [&]() { return env.world->Resume(); }, [&]() { return json(text); }},
+      {"ContinueForSimTime", 2000,
+       [&]() { return env.world->ContinueForSimTime(100, true, &time); },
+       [&]() { return env.world->ContinueForSimTime(100, true, nullptr); },
+       [&]() { return json(time); }},
+      {"ContinueUntilSimTime", 3000,
+       [&]() { return env.world->ContinueUntilSimTime(3000, true, &time); },
+       [&]() { return env.world->ContinueUntilSimTime(3000, true, nullptr); },
+       [&]() { return json(time); }},
+      {"ContinueForNSteps", 4000,
+       [&]() { return env.world->ContinueForNSteps(4, true, &time); },
+       [&]() { return env.world->ContinueForNSteps(4, true, nullptr); },
+       [&]() { return json(time); }},
+      {"ContinueForSingleStep", 5000,
+       [&]() { return env.world->ContinueForSingleStep(true, &time); },
+       [&]() { return env.world->ContinueForSingleStep(true, nullptr); },
+       [&]() { return json(time); }},
+      {"GetSunlightIntensity", 42.5,
+       [&]() { return env.world->GetSunlightIntensity(&scalar); },
+       [&]() { return env.world->GetSunlightIntensity(nullptr); },
+       [&]() { return json(scalar); }},
+      {"GetCloudShadowStrength", 0.125,
+       [&]() { return env.world->GetCloudShadowStrength(&scalar); },
+       [&]() { return env.world->GetCloudShadowStrength(nullptr); },
+       [&]() { return json(scalar); }},
+      {"GetWindVelocity", json::array({1.25, -2.5, 3.75}),
+       [&]() { return env.world->GetWindVelocity(&wind); },
+       [&]() { return env.world->GetWindVelocity(nullptr); },
+       [&]() { return json::array({wind.x, wind.y, wind.z}); }},
+      {"ListActors", json::array({"Drone1", "Rover1"}),
+       [&]() { return env.world->ListActors(&names); },
+       [&]() { return env.world->ListActors(nullptr); }, [&]() { return json(names); }},
+      {"ListObjects", json::array({"Pad1", "Pad2"}),
+       [&]() { return env.world->ListObjects("Pad.*", &names); },
+       [&]() { return env.world->ListObjects("Pad.*", nullptr); },
+       [&]() { return json(names); }},
+      {"ListAssets", json::array({"BasicLandingPad"}),
+       [&]() { return env.world->ListAssets(".*", &names); },
+       [&]() { return env.world->ListAssets(".*", nullptr); },
+       [&]() { return json(names); }},
+      {"GetObjectScale", json::array({1.25, 0.75, 1.5}),
+       [&]() { return env.world->GetObjectScale("Pad1", &scale); },
+       [&]() { return env.world->GetObjectScale("Pad1", nullptr); },
+       [&]() { return json(scale); }},
+      {"SpawnObject", "Packaged_1",
+       [&]() { return env.world->SpawnObject("Pad", "BasicLandingPad", pose, unit_scale, false, &text); },
+       [&]() { return env.world->SpawnObject("Pad", "BasicLandingPad", pose, unit_scale, false); },
+       [&]() { return json(text); }},
+      {"SpawnObjectFromFile", "File_1",
+       [&]() { return env.world->SpawnObjectFromFile("Pad", "gltf", {0, 128, 255}, true, pose, unit_scale, false, &text); },
+       [&]() { return env.world->SpawnObjectFromFile("Pad", "gltf", {0, 128, 255}, true, pose, unit_scale, false); },
+       [&]() { return json(text); }},
+      {"SpawnObjectAtGeo", "PackagedGeo_1",
+       [&]() { return env.world->SpawnObjectAtGeo("Pad", "BasicLandingPad", 0, 0, 8, rotation, unit_scale, false, &text); },
+       [&]() { return env.world->SpawnObjectAtGeo("Pad", "BasicLandingPad", 0, 0, 8, rotation, unit_scale, false); },
+       [&]() { return json(text); }},
+      {"SpawnObjectFromFileAtGeo", "FileGeo_1",
+       [&]() { return env.world->SpawnObjectFromFileAtGeo("Pad", "gltf", {0, 128, 255}, true, 0, 0, 8, rotation, unit_scale, false, &text); },
+       [&]() { return env.world->SpawnObjectFromFileAtGeo("Pad", "gltf", {0, 128, 255}, true, 0, 0, 8, rotation, unit_scale, false); },
+       [&]() { return json(text); }},
+      {"GetSegmentationIDByName", 7,
+       [&]() { return env.world->GetSegmentationIDByName("Pad", true, &segmentation); },
+       [&]() { return env.world->GetSegmentationIDByName("Pad", true, nullptr); },
+       [&]() { return json(segmentation); }},
+      {"GetSurfaceElevationAtPoint", 12.5,
+       [&]() { return env.world->GetSurfaceElevationAtPoint(1, 2, &scalar); },
+       [&]() { return env.world->GetSurfaceElevationAtPoint(1, 2, nullptr); },
+       [&]() { return json(scalar); }},
+  };
+
+  int id = 0;
+  bool passed = true;
+  for (const auto& c : cases) {
+    fake_nngi::PushServiceResponse(SuccessResponse(id++, c.result));
+    passed = Expect(c.call() == asc::Status::OK && c.output() == c.result,
+                    c.name + ": copy the successful response into output") && passed;
+
+    fake_nngi::PushServiceResponse(SuccessResponse(id++, c.result));
+    passed = Expect(c.call_without_output() == asc::Status::OK,
+                    c.name + ": allow omitted output") && passed;
+
+    const json before = c.output();
+    fake_nngi::PushServiceResponse(ErrorResponse(id++, "Rejected output request"));
+    passed = Expect(c.call() == asc::Status::RejectedByServer && c.output() == before,
+                    c.name + ": preserve output on server rejection") && passed;
+
+    fake_nngi::PushServiceResponse(SuccessResponse(id++, json{{"invalid", true}}));
+    passed = Expect(c.call() == asc::Status::Failed && c.output() == before,
+                    c.name + ": reject malformed response without changing output") && passed;
+  }
+  for (const json& bad_wind : {json::array({1, 2}), json::array({1, "bad", 3})}) {
+    const json before = json::array({wind.x, wind.y, wind.z});
+    fake_nngi::PushServiceResponse(SuccessResponse(id++, bad_wind));
+    passed = Expect(env.world->GetWindVelocity(&wind) == asc::Status::Failed &&
+                        json::array({wind.x, wind.y, wind.z}) == before,
+                    "GetWindVelocity: validate all components before updating output") && passed;
+  }
+  env.client->Disconnect();
+  for (const auto& c : cases) {
+    const json before = c.output();
+    passed = Expect(c.call() == asc::Status::NotConnected && c.output() == before,
+                    c.name + ": preserve output on transport failure") && passed;
+  }
+  if (passed) std::cout << "[OK] 21 World output APIs: success, omitted output, rejection, malformed response and disconnected transport" << std::endl;
+  return passed;
+}
+
 bool TestWorldAPIsUseExpectedServiceMethods() {
   TestEnvironment env;
   if (!CreateWorld(&env)) return false;
@@ -814,13 +957,14 @@ bool TestWorldAPIsUseExpectedServiceMethods() {
       {"SpawnObjectFromFile",
        [&]() {
          return env.world->SpawnObjectFromFile(
-             "Mesh", "gltf", {1, 2, 3}, true, {{"pose", true}},
+             "Mesh", "gltf", {0, 1, 127, 128, 255}, true, {{"pose", true}},
              {1.0f, 1.0f, 1.0f}, false, &str_out);
        },
        "/Sim/SceneUnit/spawnObjectFromFile", "Mesh_1",
        [](const json& p) {
          return p["object_name"] == "Mesh" && p["file_format"] == "gltf" &&
-                p["is_binary"] == true;
+                p["is_binary"] == true && p["byte_array"].is_binary() &&
+                p["byte_array"] == json::binary({0, 1, 127, 128, 255});
        }},
       {"SpawnObjectAtGeo",
        [&]() {
@@ -835,12 +979,14 @@ bool TestWorldAPIsUseExpectedServiceMethods() {
       {"SpawnObjectFromFileAtGeo",
        [&]() {
          return env.world->SpawnObjectFromFileAtGeo(
-             "GeoFile", "gltf", {1}, true, 1.0f, 2.0f, 3.0f,
+             "GeoFile", "gltf", {0, 1, 127, 128, 255}, true, 1.0f, 2.0f, 3.0f,
              {1.0f, 0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}, false, &str_out);
        },
        "/Sim/SceneUnit/spawnObjectFromFileAtGeo", "GeoFile_1",
        [](const json& p) {
-         return p["object_name"] == "GeoFile" && p["byte_array"].size() == 1;
+         return p["object_name"] == "GeoFile" && p["is_binary"] == true &&
+                p["byte_array"].is_binary() &&
+                p["byte_array"] == json::binary({0, 1, 127, 128, 255});
        }},
       {"GetWeatherVisualEffectsParam",
        [&]() { return env.world->GetWeatherVisualEffectsParam(&json_out); },
@@ -1605,6 +1751,225 @@ bool TestEnvActorAPIsUseExpectedServiceMethods() {
   return true;
 }
 
+// Own only a directory successfully created by this test, including on failure.
+struct ScopedSpawnFiles {
+  std::filesystem::path directory;
+  ~ScopedSpawnFiles() {
+    if (!directory.empty()) {
+      std::error_code ignored;
+      std::filesystem::remove_all(directory, ignored);
+    }
+  }
+};
+
+// Reload stops and joins the old topic receiver before subscribing again. Wait
+// for that subscription so the old receiver cannot consume the new topic list.
+struct ReloadTopicPublisher {
+  std::atomic<bool> stop{false};
+  std::atomic<bool> timed_out{false};
+  std::thread worker;
+
+  ReloadTopicPublisher(const std::shared_ptr<asc::Client>& client,
+                       const std::string& subscription)
+      : worker([this, client, subscription]() {
+          const auto deadline = std::chrono::steady_clock::now() +
+                                std::chrono::seconds(5);
+          while (!stop.load() && std::chrono::steady_clock::now() < deadline) {
+            size_t subscriptions = 0;
+            for (const auto& frame : fake_nngi::SentTopicMessages()) {
+              if (frame == subscription) ++subscriptions;
+            }
+            if (subscriptions >= 2) {
+              fake_nngi::PushTopicMessage(TopicListFrame(BasicTopics()));
+              return;
+            }
+            std::this_thread::yield();
+          }
+          if (!stop.load()) {
+            timed_out = true;
+            // Release Initialize's topic wait if reload never subscribed.
+            client->Disconnect();
+          }
+        }) {}
+
+  ~ReloadTopicPublisher() {
+    stop = true;
+    worker.join();
+  }
+};
+
+bool TestWorldConfigSpawnsSerializePosesAndBinaryFiles() {
+  ScopedSpawnFiles files;
+  const auto directory = std::filesystem::temp_directory_path() /
+      ("cpp-client-spawn-" + std::to_string(
+          std::chrono::steady_clock::now().time_since_epoch().count()));
+  if (!Expect(std::filesystem::create_directory(directory),
+              "Config spawn fixture should create its temporary directory")) {
+    return false;
+  }
+  files.directory = directory;
+  const auto asset_path = directory / "asset.glb";
+  const std::vector<uint8_t> bytes = {0, 1, 127, 128, 255};
+  {
+    std::ofstream asset(asset_path, std::ios::binary);
+    asset.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    if (!Expect(asset.good(), "Config spawn fixture should write asset bytes")) {
+      return false;
+    }
+  }
+
+  // The expectations below are literal wire contracts, independent of the
+  // config parser and production quaternion conversion.
+  struct SpawnCase {
+    json config;
+    bool from_file;
+    std::string method;
+    json expected_params;
+  };
+  const std::vector<SpawnCase> cases = {
+      {json{{"name", "ConfigPackagedXYZ"}, {"asset-path", "/Game/Cube"},
+            {"scale", "1 2 3"}, {"physics-enabled", true},
+            {"origin", {{"xyz", "1.25 -2.5 3.75"},
+                        {"rpy-deg", "10 20 30"}}}},
+       false, "/Sim/SceneUnit/SpawnObject",
+       json{{"object_name", "ConfigPackagedXYZ"}, {"asset_path", "/Game/Cube"},
+            {"scale", json::array({1, 2, 3})}, {"enable_physics", true},
+            {"pose", {{"frame_id", "DEFAULT_ID"},
+                      {"translation", {{"x", 1.25}, {"y", -2.5}, {"z", 3.75}}}}}}},
+      {json{{"name", "ConfigPackagedGeo"}, {"asset-path", "/Game/Sphere"},
+            {"scale", "2 3 4"}, {"physics-enabled", false},
+            {"origin", {{"geo-point", "47.5 -122.25 10"},
+                        {"rpy-deg", "10 20 30"}}}},
+       false, "/Sim/SceneUnit/spawnObjectAtGeo",
+       json{{"object_name", "ConfigPackagedGeo"}, {"asset_path", "/Game/Sphere"},
+            {"scale", json::array({2, 3, 4})}, {"enable_physics", false},
+            {"latitude", 47.5}, {"longitude", -122.25}, {"altitude", 10}}},
+      {json{{"name", "ConfigFileXYZ"}, {"asset-path", asset_path.string()},
+            {"file-format", "gltf"}, {"is-binary", true},
+            {"scale", "3 4 5"}, {"physics-enabled", false},
+            {"origin", {{"xyz", "4.5 -5.25 6.125"},
+                        {"rpy-deg", "10 20 30"}}}},
+       true, "/Sim/SceneUnit/spawnObjectFromFile",
+       json{{"object_name", "ConfigFileXYZ"}, {"file_format", "gltf"},
+            {"is_binary", true}, {"scale", json::array({3, 4, 5})},
+            {"enable_physics", false},
+            {"pose", {{"frame_id", "DEFAULT_ID"},
+                      {"translation", {{"x", 4.5}, {"y", -5.25}, {"z", 6.125}}}}}}},
+      {json{{"name", "ConfigFileGeo"}, {"asset-path", asset_path.string()},
+            {"file-format", "gltf"}, {"is-binary", true},
+            {"scale", "4 5 6"}, {"physics-enabled", true},
+            {"origin", {{"geo-point", "-35.25 149.125 620.5"},
+                        {"rpy-deg", "10 20 30"}}}},
+       true, "/Sim/SceneUnit/spawnObjectFromFileAtGeo",
+       json{{"object_name", "ConfigFileGeo"}, {"file_format", "gltf"},
+            {"is_binary", true}, {"scale", json::array({4, 5, 6})},
+            {"enable_physics", true}, {"latitude", -35.25},
+            {"longitude", 149.125}, {"altitude", 620.5}}},
+  };
+  json scene = {{"id", "SceneUnit"},
+                {"clock", {{"type", "steppable"}, {"pause-on-start", true}}},
+                {"spawn-objects", {{"sim-packaged", json::array()},
+                                   {"from-file", json::array()}}}};
+  for (const auto& c : cases) {
+    scene["spawn-objects"][c.from_file ? "from-file" : "sim-packaged"]
+        .push_back(c.config);
+  }
+  const auto scene_path = directory / "scene.jsonc";
+  {
+    std::ofstream scene_file(scene_path);
+    scene_file << scene.dump();
+    if (!Expect(scene_file.good(), "Config spawn fixture should write scene")) {
+      return false;
+    }
+  }
+
+  fake_nngi::Reset();
+  auto client = std::make_shared<asc::Client>();
+  asc::World world;
+  if (!Expect(client->Connect("127.0.0.1") == asc::Status::OK,
+              "Config spawn client should connect")) return false;
+  // RequestLoadScene first sends a priority CancelRequest, even with no
+  // outstanding requests. Its reply must not consume LoadScene's scene ID.
+  fake_nngi::PushServiceResponse(ErrorResponse(0, "Canceled pending request"));
+  fake_nngi::PushServiceResponse(SuccessResponse(1, "SceneUnit"));
+  for (size_t i = 0; i < cases.size(); ++i) {
+    fake_nngi::PushServiceResponse(SuccessResponse(static_cast<int>(3 + 2 * i),
+                                                  cases[i].config["name"]));
+  }
+  asc::Status load_status;
+  bool topic_timeout;
+  {
+    ReloadTopicPublisher publisher(client, fake_nngi::SentTopicMessages().front());
+    load_status = world.Initialize(client, scene_path.string(), directory.string());
+    topic_timeout = publisher.timed_out.load();
+  }
+  client->Disconnect();
+  if (!Expect(!topic_timeout, "Config spawn reload should subscribe within 5s") ||
+      !Expect(load_status == asc::Status::OK,
+              "World::Initialize should load all four config spawns")) return false;
+
+  const auto sent = fake_nngi::SentServiceMessages();
+  std::vector<pas::RequestMessage> spawn_requests;
+  bool load_seen = false;
+  bool spawns_after_load = true;
+  std::string actual_methods;
+  for (const auto& raw : sent) {
+    const auto request = ParseRequest(raw);
+    const auto method = request.GetMethod();
+    if (!actual_methods.empty()) actual_methods += ", ";
+    actual_methods += method;
+    if (method == "/Sim/LoadScene") load_seen = true;
+    else if (request.GetParams().contains("object_name")) {
+      spawns_after_load = spawns_after_load && load_seen;
+      spawn_requests.push_back(request);
+    }
+  }
+  if (!Expect(load_seen && spawns_after_load,
+              "Config spawn should load the scene before spawning; actual: " +
+                  actual_methods) ||
+      !Expect(spawn_requests.size() == 4,
+              "Config spawn should send four spawns; actual " +
+                  std::to_string(sent.size()) + " requests: " + actual_methods)) {
+    return false;
+  }
+
+  // Hand-derived w,x,y,z for roll=10, pitch=20, yaw=30 degrees.
+  const double quaternion[] = {0.95154852464, 0.03813457647,
+                               0.18930785741, 0.23929833774};
+  const char* keys[] = {"w", "x", "y", "z"};
+  bool passed = true;
+  for (size_t i = 0; i < cases.size(); ++i) {
+    const auto& c = cases[i];
+    const std::string name = c.config["name"];
+    const auto& request = spawn_requests[i];
+    json params = request.GetParams();
+    passed = Expect(request.GetMethod() == c.method,
+                    name + ": method should be " + c.method + "; actual: " +
+                        request.GetMethod()) && passed;
+    const bool local = c.expected_params.contains("pose");
+    const json rotation = local ? params["pose"]["rotation"] : params["rotation"];
+    bool rotation_ok = rotation.size() == 4 &&
+                       (local ? rotation.is_object() : rotation.is_array());
+    for (size_t j = 0; rotation_ok && j < 4; ++j) {
+      const json value = local ? rotation.value(keys[j], json()) : rotation[j];
+      rotation_ok = value.is_number() &&
+                    std::abs(value.get<double>() - quaternion[j]) < 1e-6;
+    }
+    passed = Expect(rotation_ok, name + ": rotation should be quaternion w,x,y,z") && passed;
+    if (local) params["pose"].erase("rotation");
+    else params.erase("rotation");
+    if (c.from_file) {
+      passed = Expect(params["byte_array"].is_binary() &&
+                          params["byte_array"] == json::binary({0, 1, 127, 128, 255}),
+                      name + ": byte_array should preserve exact binary bytes") && passed;
+      params.erase("byte_array");
+    }
+    passed = Expect(params == c.expected_params,
+                    name + ": remaining wire params should match literal contract") && passed;
+  }
+  return passed;
+}
+
 bool TestWorldAttachesThroughDiscoveryWithoutLoading() {
   TestEnvironment env;
   if (!CreateWorld(&env)) return false;
@@ -1654,6 +2019,8 @@ int main() {
   failed += TestClientPublishSendsTopicMessage() ? 0 : 1;
   failed += TestClientTopicAndLifecycleAPIsUseExpectedMessages() ? 0 : 1;
   failed += TestWorldAPIsUseExpectedServiceMethods() ? 0 : 1;
+  failed += TestWorldOutputParameters() ? 0 : 1;
+  failed += TestWorldConfigSpawnsSerializePosesAndBinaryFiles() ? 0 : 1;
   failed += TestWorldAttachesThroughDiscoveryWithoutLoading() ? 0 : 1;
   failed += TestDroneAPIsUseExpectedServiceMethods() ? 0 : 1;
   failed += TestRoverAPIsUseExpectedServiceMethods() ? 0 : 1;

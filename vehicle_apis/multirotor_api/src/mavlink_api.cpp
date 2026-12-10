@@ -2606,13 +2606,18 @@ void MavLinkApi::SendParams() {
   // vehicle.
   if ((mav_vehicle_ != nullptr) && (connection_info_.params.size() > 0)) {
     GetLogger().LogTrace(GetControllerName(), "Sending params");
-    try {
-      for (auto iter : connection_info_.params) {
-        auto key = iter.first;
-        auto value = iter.second;
+    // The autopilot version may not define every parameter in the config (for
+    // example PX4 v1.18 has no COM_OBL_ACT), and one unknown name must not skip
+    // the remaining ones. Any other failure (for example the connection being
+    // closed by a concurrent Disconnect()) still stops the whole send: the
+    // vehicle may already be torn down, and calling it again is unsafe.
+    for (const auto& iter : connection_info_.params) {
+      const std::string& key = iter.first;
+      bool stop_sending = false;
+      try {
         mavlinkcom::MavLinkParameter p;
         p.name = key;
-        p.value = value;
+        p.value = iter.second;
         bool result = false;
         mav_vehicle_->setParameter(p).wait(1000, &result);
         if (!result) {
@@ -2620,13 +2625,29 @@ void MavLinkApi::SendParams() {
                                "Failed to set mavlink parameter '%s'",
                                key.c_str());
         }
+      } catch (std::exception& ex) {
+        GetLogger().LogError(GetControllerName(),
+                             "Exception setting mavlink parameter '%s': %s",
+                             key.c_str(), ex.what());
+        AddStatusMessage("Exception sending parameter '" + key +
+                         "' to vehicle");
+        AddStatusMessage(ex.what());
+        // Keep going only for an unknown parameter name (see
+        // MavLinkNodeImpl::setParameter()).
+        stop_sending =
+            (std::string(ex.what()).find("was not found") == std::string::npos);
+      } catch (...) {
+        GetLogger().LogError(
+            GetControllerName(),
+            "Unknown exception setting mavlink parameter '%s'", key.c_str());
+        AddStatusMessage("Unknown exception while sending parameter '" + key +
+                         "' to vehicle.");
+        stop_sending = true;
       }
-    } catch (std::exception& ex) {
-      AddStatusMessage("Exception sending parameters to vehicle");
-      AddStatusMessage(ex.what());
-    } catch (...) {
-      AddStatusMessage(
-          "Unknown exception while sending parameters to vehicle.");
+      if (stop_sending) {
+        AddStatusMessage("Stopped sending parameters to vehicle");
+        break;
+      }
     }
   }
 }

@@ -160,6 +160,21 @@ response path, such as `NeedsCollisionResponse()` and
 `CalcNextKinematicsWithCollision()`, is separate from the JSBSim terrain
 callback.
 
+## Wind and Turbulence
+
+The scene wind (`World.set_wind_velocity()` or the scene configuration) is passed to JSBSim on every physics step, so it can be changed during a flight.
+
+Set `jsbsim-turbulence` in the robot config to add gusts on top of that wind:
+
+```jsonc
+{
+  "physics-type": "jsbsim-physics",
+  "jsbsim-turbulence": true
+}
+```
+
+The gusts follow JSBSim's MIL-F-8785C (Dryden) model. Their strength follows the scene wind speed, which is used as the wind speed 20 ft above the ground: without wind there are no gusts. Weather visual effects (rain, snow, fog) do not change the flight physics.
+
 ## Timestep
 
 JSBSim robots support a configurable internal physics timestep through the

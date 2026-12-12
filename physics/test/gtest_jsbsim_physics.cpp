@@ -15,6 +15,7 @@
 #include "core_sim/transforms/transform_utils.hpp"
 #include "FGFDMExec.h"
 #include "models/FGAccelerations.h"
+#include "models/atmosphere/FGWinds.h"
 #include "gtest/gtest.h"
 #include "json.hpp"
 #include "state_manager.hpp"
@@ -174,6 +175,62 @@ TEST(JSBSimPhysicsModel, UsesConfiguredJSBSimDtAsMaximumSubstep) {
 
   EXPECT_NEAR(robot.GetJSBSimModel()->GetSimTime(), 0.02, 1e-9);
   EXPECT_DOUBLE_EQ(robot.GetJSBSimModel()->GetDeltaT(), 0.01);
+}
+
+TEST(JSBSimPhysicsModel, PassesSceneWindChangesToJSBSim) {
+  auto robot = MakeJSBSimRobot("wind_change");
+  robot.SetStartLanded(false);
+  robot.UpdateKinematics(
+      MakeKinematics({0.0f, 0.0f, -100.0f},
+                     projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f,
+                                                                 0.0f),
+                     {40.0f, 0.0f, 0.0f}));
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+  constexpr double kMetersToFeet = 3.280839895;
+
+  projectairsim::Environment::wind_velocity = projectairsim::Vector3::Zero();
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  const auto winds = robot.GetJSBSimModel()->GetWinds();
+  EXPECT_NEAR(winds->GetTotalWindNED(2), 0.0, 1e-6);
+
+  // The wind changes after the model was initialized, as it does with
+  // World.set_wind_velocity() during a flight.
+  projectairsim::Environment::wind_velocity = {-3.0f, 8.0f, 0.0f};
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  EXPECT_NEAR(winds->GetTotalWindNED(1), -3.0 * kMetersToFeet, 1e-3);
+  EXPECT_NEAR(winds->GetTotalWindNED(2), 8.0 * kMetersToFeet, 1e-3);
+
+  projectairsim::Environment::wind_velocity = projectairsim::Vector3::Zero();
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  EXPECT_NEAR(winds->GetTotalWindNED(2), 0.0, 1e-6);
+}
+
+TEST(JSBSimPhysicsModel, TurbulenceFollowsSceneWindWhenEnabled) {
+  auto config = MakeJSBSimRobotConfig();
+  config["jsbsim-turbulence"] = true;
+  auto robot = projectairsim::Scene::MakeRobot("turbulence",
+                                               GetProjectAirSimPluginPath());
+  projectairsim::Scene::LoadRobot(robot, config);
+  robot.SetStartLanded(false);
+  robot.UpdateKinematics(
+      MakeKinematics({0.0f, 0.0f, -100.0f},
+                     projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f,
+                                                                 0.0f),
+                     {40.0f, 0.0f, 0.0f}));
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+
+  projectairsim::Environment::wind_velocity = {0.0f, 8.0f, 0.0f};
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  const auto winds = robot.GetJSBSimModel()->GetWinds();
+  EXPECT_EQ(winds->GetTurbType(), JSBSim::FGWinds::ttMilspec);
+  EXPECT_NEAR(winds->GetWindspeed20ft(), 8.0 * 3.280839895, 1e-3);
+
+  // No wind, no gusts.
+  projectairsim::Environment::wind_velocity = projectairsim::Vector3::Zero();
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  EXPECT_EQ(winds->GetTurbType(), JSBSim::FGWinds::ttNone);
 }
 
 TEST(JSBSimPhysicsModel, CalcNextKinematicsGrounded) {

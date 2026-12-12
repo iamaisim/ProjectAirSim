@@ -24,6 +24,7 @@ add_executable(
     gtest_simple_flight.cpp
     gtest_path_completion.cpp
     gtest_jsbsim_api.cpp
+    gtest_arduplane_api.cpp
     gtest_matlab_controller.cpp
 )
 

@@ -76,6 +76,8 @@ Vignette, motion blur and temporal anti-aliasing are disabled for tile captures.
 3. Keep `bRenderMissingTiles = false`.
 4. Start play. Existing files at `TileRootDir/z/x/y.png` are served directly.
 
+The command-line argument `-TilePort=<port>` overrides `Port` without editing the level, for example to match a URL that is already set in the ground station.
+
 ### On-demand render mode (render missing tiles)
 
 1. Place both `TileCameraActor` and `TileHttpServerActor` in the level.

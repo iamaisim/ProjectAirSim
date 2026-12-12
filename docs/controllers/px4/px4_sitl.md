@@ -28,9 +28,12 @@ On Windows, install the [Cygwin Toolchain](https://docs.px4.io/main/en/dev_setup
         cd PX4-Autopilot
 
 3. Find the latest stable release from [https://github.com/PX4/PX4-Autopilot/releases](https://github.com/PX4/PX4-Autopilot/releases)
-    and checkout the source code matching that release, for example:
+    and checkout the source code matching that release. Project AirSim is verified with `v1.12.3` and `v1.18.0`
+    (see [Supported versions of PX4](px4.md#supported-versions-of-px4)), for example:
 
-        git checkout v1.12.3
+        git checkout v1.18.0
+
+    PX4 v1.18.0 needs the Python package `kconfiglib`; if the build stops with `kconfiglib is not installed or not in PATH`, run `pip3 install kconfiglib`.
 
 4. Build PX4 for the first time with the command:
 
@@ -59,9 +62,12 @@ The following steps are the Linux-relevant parts from [our own version of the PX
         cd PX4-Autopilot
 
 3. Find the latest stable release from [https://github.com/PX4/PX4-Autopilot/releases](https://github.com/PX4/PX4-Autopilot/releases)
-    and checkout the source code matching that release, for example:
+    and checkout the source code matching that release. Project AirSim is verified with `v1.12.3` and `v1.18.0`
+    (see [Supported versions of PX4](px4.md#supported-versions-of-px4)), for example:
 
-        git checkout v1.12.3
+        git checkout v1.18.0
+
+    PX4 v1.18.0 needs the Python package `kconfiglib`; if the build stops with `kconfiglib is not installed or not in PATH`, run `pip3 install kconfiglib`.
 
 4. Build PX4 for the first time with the command:
 

@@ -212,10 +212,18 @@ target_compile_definitions(ProjectAirsimClient
         MSGPACK_NO_BOOST
 )
 
+# Keep the merged library names independent of third-party target postfixes.
+set(PROJECTAIRSIM_CPP_CLIENT_DEBUG_POSTFIX "_debug")
+set(PROJECTAIRSIM_CPP_CLIENT_RELEASE_POSTFIX "_release")
+set(PROJECTAIRSIM_CPP_CLIENT_POSTFIX
+    "$<IF:$<CONFIG:Debug>,${PROJECTAIRSIM_CPP_CLIENT_DEBUG_POSTFIX},${PROJECTAIRSIM_CPP_CLIENT_RELEASE_POSTFIX}>"
+)
+
 if(WIN32)
     set(PROJECTAIRSIM_CPP_CLIENT_FINAL_LIB
-        "${CMAKE_CURRENT_BINARY_DIR}/ProjectAirSimCppClient.lib"
+        "${CMAKE_CURRENT_BINARY_DIR}/ProjectAirSimCppClient${PROJECTAIRSIM_CPP_CLIENT_POSTFIX}.lib"
     )
+
     add_custom_command(
         OUTPUT ${PROJECTAIRSIM_CPP_CLIENT_FINAL_LIB}
         COMMAND ${CMAKE_COMMAND} -E remove -f ${PROJECTAIRSIM_CPP_CLIENT_FINAL_LIB}
@@ -230,10 +238,10 @@ if(WIN32)
     )
 else()
     set(PROJECTAIRSIM_CPP_CLIENT_FINAL_LIB
-        "${CMAKE_CURRENT_BINARY_DIR}/libProjectAirSimCppClient.a"
+        "${CMAKE_CURRENT_BINARY_DIR}/libProjectAirSimCppClient${PROJECTAIRSIM_CPP_CLIENT_POSTFIX}.a"
     )
     set(PROJECTAIRSIM_CPP_CLIENT_MRI_SCRIPT
-        "${CMAKE_CURRENT_BINARY_DIR}/ProjectAirSimCppClient.mri"
+        "${CMAKE_CURRENT_BINARY_DIR}/ProjectAirSimCppClient_$<CONFIG>.mri"
     )
     file(GENERATE
         OUTPUT ${PROJECTAIRSIM_CPP_CLIENT_MRI_SCRIPT}

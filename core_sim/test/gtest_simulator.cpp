@@ -138,3 +138,24 @@ TEST(Simulator, GetID) {
   EXPECT_THROW(simulator.LoadSimulator(sim_config), std::exception);
   EXPECT_TRUE(simulator.GetID().empty());
 }
+
+TEST(Simulator, RetainsConfiguredDefaultAfterLoadingAnotherScene) {
+  projectairsim::Simulator simulator;
+  simulator.LoadSimulator(R"({
+    "id": "sim1",
+    "default-scene": "{\"id\":\"ConfiguredDefault\",\"plugins-config\":{\"sentinel\":{\"enabled\":true}}}"
+  })");
+  const std::string expected_default =
+      R"({"id":"ConfiguredDefault","plugins-config":{"sentinel":{"enabled":true}}})";
+
+  simulator.LoadSceneWithJSON(R"({"id":"OtherScene"})");
+  ASSERT_EQ(simulator.GetScene().GetID(), "OtherScene");
+  EXPECT_EQ(simulator.GetDefaultSceneConfigJSON(), expected_default);
+  EXPECT_NE(simulator.GetSceneConfigJSON(), expected_default);
+
+  simulator.UnloadScene();
+  simulator.LoadSceneWithJSON("");
+  EXPECT_EQ(simulator.GetScene().GetID(), "ConfiguredDefault");
+  EXPECT_EQ(simulator.GetSceneConfigJSON(), expected_default);
+  simulator.UnloadSimulator();
+}

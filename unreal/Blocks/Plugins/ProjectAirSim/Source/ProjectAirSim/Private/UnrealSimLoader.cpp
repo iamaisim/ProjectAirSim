@@ -14,9 +14,12 @@
 #include "Interfaces/IPluginManager.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "ProjectAirSim.h"
+#include "PASSceneConnector.h"
+#include "UnrealHelpers.h"
 #include "UnrealLogger.h"
 #include "UnrealScene.h"
 #include "simserver.hpp"
+#include "core_sim/error.hpp"
 #include "Constant.h"
 
 #ifdef ENABLE_CESIUM
@@ -43,6 +46,17 @@ AUnrealSimLoader::AUnrealSimLoader(const FString& SimLogDir) {
   std::clog.rdbuf(SimLogFile.rdbuf());  // set clog output to log_file stream
 
   // Bind callbacks for Unreal scene load/start/stop/unloading
+  SimServer->SetCallbackValidateExternalScene([](const std::string& Json) {
+    FString Error;
+    bool Valid = false;
+    UnrealHelpers::RunCommandOnGameThread([&]() {
+      Valid = FPASSceneConnectors::ValidateConfig(UTF8_TO_TCHAR(Json.c_str()), Error);
+    }, true);
+    if (!Valid) {
+      if (Error.IsEmpty()) Error = TEXT("Scene connector validation failed");
+      throw projectairsim::Error(TCHAR_TO_UTF8(*Error));
+    }
+  });
   SimServer->SetCallbackLoadExternalScene(
       [this]() { this->AUnrealSimLoader::LoadUnrealScene(); });
 
@@ -343,13 +357,15 @@ void AUnrealSimLoader::SetUnrealEngineVariableInt(const TCHAR* VarName,
 
 void AUnrealSimLoader::LoadUnrealScene() {
   projectairsim::Scene& Scene = SimServer->GetScene();
+  FString ConnectorError;
+  bool ConnectorsApplied = false;
 
   UnrealLogger::Log(projectairsim::LogLevel::kTrace,
                     TEXT("[AUnrealSimLoader] Loading Unreal scene '%hs'."),
                     Scene.GetID().c_str());
 
   UnrealHelpers::RunCommandOnGameThread(
-      [this, &Scene]() {
+      [this, &Scene, &ConnectorError, &ConnectorsApplied]() {
         {
           // Create an UnrealScene actor and have it load all of the Unreal
           // Actors
@@ -434,8 +450,23 @@ void AUnrealSimLoader::LoadUnrealScene() {
             UnrealSimTopicData->SetTopicPublishedCallback(Scene);
           }
         }
+        FPASSceneConnectorContext Context;
+        Context.World = UnrealWorld;
+        const auto& Geo = Scene.GetHomeGeoPoint().geo_point;
+        Context.HomeGeoPoint = FVector(Geo.latitude, Geo.longitude, Geo.altitude);
+        Context.bVRMode = Scene.GetVRMode();
+        Context.bDefaultScene =
+            SimServer->GetSceneConfigJSON() ==
+            SimServer->GetSimulator()->GetDefaultSceneConfigJSON();
+        ConnectorsApplied = FPASSceneConnectors::ApplyConfig(
+            Context, UTF8_TO_TCHAR(SimServer->GetSceneConfigJSON().c_str()), ConnectorError);
       },
       true);
+  if (!ConnectorsApplied) {
+    if (ConnectorError.IsEmpty()) ConnectorError = TEXT("Scene connector application failed");
+    UnloadUnrealScene();
+    throw projectairsim::Error(TCHAR_TO_UTF8(*ConnectorError));
+  }
 }
 
 void AUnrealSimLoader::StartUnrealScene() {
@@ -464,6 +495,8 @@ void AUnrealSimLoader::UnloadUnrealScene() {
                     TEXT("[AUnrealSimLoader] Unloading Unreal scene."));
   UnrealHelpers::RunCommandOnGameThread(
       [this]() {
+        // Connectors may own state even if UnrealScene was only partially loaded.
+        FPASSceneConnectors::UnloadScene(UnrealWorld);
         if (UnrealScene) {
           // Destroy UnrealRobot actors in UnrealScene
           UnrealScene->UnloadUnrealScene();

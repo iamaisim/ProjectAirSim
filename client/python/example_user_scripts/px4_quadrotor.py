@@ -15,6 +15,7 @@ Note: PX4 controller also should be running for the Iris airframe before startin
 
 import asyncio
 import argparse
+import time
 
 from projectairsim import ProjectAirSimClient, Drone, World
 from projectairsim.utils import projectairsim_log
@@ -69,7 +70,15 @@ async def main(scenefile):
         projectairsim_log().info("Invoking enable_api_control")
         drone.enable_api_control()
         projectairsim_log().info("Invoking Arm")
-        drone.arm()
+        # PX4 rejects arming until its preflight checks pass, and arm() returns
+        # False in that case. Retry until PX4 accepts, or give up after 60 s.
+        arm_deadline = time.monotonic() + 60.0
+        while not drone.arm():
+            if time.monotonic() > arm_deadline:
+                raise RuntimeError("PX4 did not accept arming within 60 s")
+            projectairsim_log().info("PX4 not ready to arm yet, retrying in 1 s")
+            await asyncio.sleep(1.0)
+        projectairsim_log().info("PX4 armed")
 
         # ------------------------------------------------------------------------------
 

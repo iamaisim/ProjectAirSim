@@ -62,13 +62,31 @@ CMAKE_BUILD_DIR = build\win64\$(PAS_TOOLCHAIN_ID)
 !else
 CMAKE_BUILD_DIR = build\win64\system
 !endif
+# Make UnrealBuildTool use the same MSVC toolset build.cmd selected for CMake;
+# otherwise UBT picks the newest installed toolset (e.g. 14.44 for UE 5.2).
+!ifdef MSVC_TOOLS_VERSION
+UBT_TOOLCHAIN_ARG = "-CompilerVersion=$(MSVC_TOOLS_VERSION)"
+!else
+UBT_TOOLCHAIN_ARG =
+!endif
 !ifndef CMAKE_EXTRA_ARGS
 CMAKE_EXTRA_ARGS =
 !endif
 !ifndef PAS_BUILD_UNITY
 PAS_BUILD_UNITY = OFF
 !endif
-CMAKE_CMD = cmake -DPROJECTAIRSIM_BUILD_UNITY=$(PAS_BUILD_UNITY) $(CMAKE_EXTRA_ARGS) -G "Ninja" \
+!ifndef PROJECTAIRSIM_ENABLE_ONNX_RUNTIME
+PROJECTAIRSIM_ENABLE_ONNX_RUNTIME = FALSE
+!endif
+ONNX_PACKAGE_EXCLUDES =
+ONNX_PACKAGE_DIR_EXCLUDES =
+ONNX_PACKAGE_DIR_FLAGS =
+!if "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "TRUE" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "ON" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "YES" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "Y" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "1" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "true" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "on" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "yes" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "y" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "True" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "On" && "$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)" != "Yes"
+ONNX_PACKAGE_EXCLUDES = /XF onnxruntime*
+ONNX_PACKAGE_DIR_EXCLUDES = onnxruntime
+ONNX_PACKAGE_DIR_FLAGS = /XD onnxruntime
+!endif
+CMAKE_CMD = cmake -DPROJECTAIRSIM_BUILD_UNITY=$(PAS_BUILD_UNITY) $(CMAKE_EXTRA_ARGS) -DPROJECTAIRSIM_ENABLE_ONNX_RUNTIME=$(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME) -G "Ninja" \
 				  -DCMAKE_C_COMPILER=cl.exe \
 				  -DCMAKE_CXX_COMPILER=cl.exe \
 				  -S "%CD%"
@@ -120,7 +138,7 @@ package_simlibs: simlibs_debug simlibs_release
 	@echo Packaging sim libs for use in custom projects...
 	-robocopy "%CD%\unreal\Blocks\Plugins\ProjectAirSim\SimLibs" \
 		"%CD%\packages\projectairsim_simlibs" \
-		/E /NP $(REDIRECT_OUTPUT)
+		/E /NP $(ONNX_PACKAGE_EXCLUDES) $(ONNX_PACKAGE_DIR_FLAGS) $(REDIRECT_OUTPUT)
 	@echo Packaging completed to: %CD%\packages\projectairsim_simlibs
 
 .PHONY: clean
@@ -188,9 +206,9 @@ blocks_debuggame: simlibs_debug
 !else
 	@echo UE_ROOT env variable set to: %%UE_ROOT%%
 	"%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" Blocks Win64 DebugGame \
-		-project="%CD%\unreal\Blocks\Blocks.uproject"
+		-project="%CD%\unreal\Blocks\Blocks.uproject" $(UBT_TOOLCHAIN_ARG)
 	"%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" BlocksEditor Win64 DebugGame \
-		-project="%CD%\unreal\Blocks\Blocks.uproject"
+		-project="%CD%\unreal\Blocks\Blocks.uproject" $(UBT_TOOLCHAIN_ARG)
 !endif
 
 .PHONY: blocks_development
@@ -204,7 +222,7 @@ blocks_development: simlibs_release
 !else
 	@echo UE_ROOT env variable set to: %%UE_ROOT%%
 	"%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" Blocks Win64 Development \
-		-project="%CD%\unreal\Blocks\Blocks.uproject"
+		-project="%CD%\unreal\Blocks\Blocks.uproject" $(UBT_TOOLCHAIN_ARG)
 !endif
 
 .PHONY: blocks_shipping
@@ -218,7 +236,7 @@ blocks_shipping: simlibs_release
 !else
 	@echo UE_ROOT env variable set to: %%UE_ROOT%%
 	"%UE_ROOT%\Engine\Build\BatchFiles\Build.bat" Blocks Win64 Shipping \
-		-project="%CD%\unreal\Blocks\Blocks.uproject"
+		-project="%CD%\unreal\Blocks\Blocks.uproject" $(UBT_TOOLCHAIN_ARG)
 !endif
 
 # Cooking content uses Development Editor so packaging DebugGame needs both Debug and Release sim libs builds
@@ -279,5 +297,5 @@ package_plugin: blocks_debuggame blocks_development blocks_shipping
 	@echo Packaging UE plugin for use in custom environments...
 	-robocopy "%CD%\unreal\Blocks\Plugins" \
 		"%CD%\packages\projectairsim_ue_plugin\Plugins" \
-		/E /NP /XD Binaries Intermediate $(REDIRECT_OUTPUT)
+		/E /NP $(ONNX_PACKAGE_EXCLUDES) /XD Binaries Intermediate $(ONNX_PACKAGE_DIR_EXCLUDES) $(REDIRECT_OUTPUT)
 	@echo Packaging completed to: %CD%\packages\projectairsim_ue_plugin

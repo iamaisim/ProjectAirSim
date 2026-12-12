@@ -300,15 +300,23 @@ void AUnrealScene::UnloadUnrealScene() {
     unreal_env_actor->Destroy();
   }
 
-  bool temp = world_api->destroyAllSpawnedObjects();
+  // A connector can reject the loaded scene before FinishSpawning/BeginPlay
+  // creates the world API and time-of-day state.
+  if (world_api) {
+    world_api->destroyAllSpawnedObjects();
+  }
 
   unreal_actors.Empty();
   unreal_env_actors.Empty();
   idx_actor_to_view = 0;
-  time_of_day->ResetSunSkyToDefault();
+  if (time_of_day) {
+    time_of_day->ResetSunSkyToDefault();
+  }
   UWeatherLib::unloadWeather(unreal_world);
   UpdateWindVelocity(projectairsim::Vector3::Zero());
-  world_api->debugFlushPersistentMarkers();
+  if (world_api) {
+    world_api->debugFlushPersistentMarkers();
+  }
 
   found_actor = false;
   tracing_enabled = false;

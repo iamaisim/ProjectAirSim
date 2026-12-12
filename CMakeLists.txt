@@ -112,6 +112,7 @@ set(SIMLIBS_PACKAGE_DIR ${CMAKE_SOURCE_DIR}/packages/projectairsim_simlibs)
 set(SIMLIBS_SHARED_LIB_DIR ${SIMLIBS_PACKAGE_DIR}/shared_libs)
 set(SIMLIBS_TEST_DIR ${CMAKE_BINARY_DIR}/unit_tests)
 set(UE_PLUGIN_SIMLIBS_DIR ${CMAKE_SOURCE_DIR}/unreal/Blocks/Plugins/ProjectAirSim/SimLibs)
+option(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME "Build ONNX camera post-processing support" FALSE)
 option(PROJECTAIRSIM_BUILD_UNITY "Build and stage experimental Unity host artifacts" OFF)
 set(UNITY_WRAPPER_DLL_DIR ${CMAKE_SOURCE_DIR}/unity/BlocksUnity/Assets/Plugins)
 set(MATLAB_PHYSICS_DIR ${CMAKE_SOURCE_DIR}/physics/matlab_sfunc)
@@ -142,7 +143,15 @@ elseif(UNIX)
     add_compile_options(-ferror-limit=10
         $<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>)
     # Note: Linking -lanl (for getaddrinfo) and -pthread are required because of nng
-    add_link_options($<$<LINK_LANGUAGE:CXX>:-stdlib=libc++> $<$<LINK_LANGUAGE:CXX>:-lc++abi>)
+    add_link_options($<$<LINK_LANGUAGE:CXX>:-stdlib=libc++>)
+    # C++ runtime archives must follow their users, independently of ONNX.
+    # Link options occur before objects and cannot resolve later RTTI references.
+    if(PROJECTAIRSIM_USE_UE_TOOLCHAIN)
+        string(APPEND CMAKE_CXX_STANDARD_LIBRARIES
+            " -Wl,--start-group ${UE_LIBCXX_LIB_DIR}/libc++.a ${UE_LIBCXX_LIB_DIR}/libc++abi.a -Wl,--end-group")
+    else()
+        string(APPEND CMAKE_CXX_STANDARD_LIBRARIES " -lc++abi")
+    endif()
     add_link_options(-lanl -pthread)
 
     # set(CESIUM_CXX_FLAGS "-std=c++17 -stdlib=libc++")
@@ -175,6 +184,11 @@ set(JSBSIM_INCLUDE_DIR ${JSBSIM_STAGE_ROOT}/include)
 set(JSBSIM_MODEL_COPY_SCRIPT ${CMAKE_BINARY_DIR}/cmake/CopyJsbsimModels.cmake)
 set(JSBSIM_PATCH_SCRIPT ${CMAKE_BINARY_DIR}/cmake/PatchJsbsim.cmake)
 
+# Fixed Rascal model version - update deliberately so packaged builds remain
+# reproducible even if the upstream default branch changes.
+set(RASCAL_MODEL_FIXED_COMMIT "e1a9eeacc8085e11df6bdb658c20f5e25b2fe53b")
+set(RASCAL_MODEL_SRC_DIR ${CMAKE_BINARY_DIR}/_deps/rascal-model/src/rascal-model)
+
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/cmake)
 file(WRITE ${JSBSIM_PATCH_SCRIPT} [=[
 if(NOT DEFINED SOURCE_FILE)
@@ -192,10 +206,11 @@ file(WRITE "${SOURCE_FILE}" "${SOURCE_CONTENT}")
 ]=])
 file(WRITE ${JSBSIM_MODEL_COPY_SCRIPT} [=[
 if(NOT DEFINED UPSTREAM_SRC_DIR OR
+   NOT DEFINED RASCAL_SRC_DIR OR
    NOT DEFINED LOCAL_MODELS_DIR OR
    NOT DEFINED DST_MODELS_DIR OR
    NOT DEFINED DST_ROOT_DIR)
-    message(FATAL_ERROR "UPSTREAM_SRC_DIR, LOCAL_MODELS_DIR, DST_MODELS_DIR, and DST_ROOT_DIR must be provided")
+    message(FATAL_ERROR "UPSTREAM_SRC_DIR, RASCAL_SRC_DIR, LOCAL_MODELS_DIR, DST_MODELS_DIR, and DST_ROOT_DIR must be provided")
 endif()
 
 file(GLOB_RECURSE LOCAL_MODEL_FILES
@@ -215,6 +230,20 @@ foreach(UPSTREAM_MODEL_DIR IN ITEMS aircraft engine scripts systems)
              DESTINATION "${DST_MODELS_DIR}")
     endif()
 endforeach()
+
+# Keep the FlightGear model's native layout so its aircraft, engine, and
+# systems XML references continue to resolve relative to Rascal110-JSBSim.
+set(RASCAL_MODEL_DIR "${DST_MODELS_DIR}/Rascal110-JSBSim")
+if(NOT EXISTS "${RASCAL_SRC_DIR}/Rascal110-JSBSim.xml" OR
+   NOT EXISTS "${RASCAL_SRC_DIR}/Engines" OR
+   NOT EXISTS "${RASCAL_SRC_DIR}/Systems" OR
+   NOT EXISTS "${RASCAL_SRC_DIR}/LICENSE")
+    message(FATAL_ERROR "Incomplete Rascal model checkout under ${RASCAL_SRC_DIR}")
+endif()
+file(MAKE_DIRECTORY "${RASCAL_MODEL_DIR}")
+file(COPY "${RASCAL_SRC_DIR}/"
+     DESTINATION "${RASCAL_MODEL_DIR}"
+     PATTERN ".git" EXCLUDE)
 
 foreach(LOCAL_FILE IN LISTS LOCAL_MODEL_FILES)
     if(IS_DIRECTORY "${LOCAL_MODELS_DIR}/${LOCAL_FILE}")
@@ -360,6 +389,20 @@ ExternalProject_Add(jsbsim-repo
     BUILD_ALWAYS 1
 )
 
+message("Setting up [rascal-model] dependency as an external project...")
+ExternalProject_Add(rascal-model
+    GIT_REPOSITORY    https://github.com/iamaisim/FlightGear-Rascal.git
+    GIT_TAG           ${RASCAL_MODEL_FIXED_COMMIT}
+    GIT_CONFIG        "advice.detachedHead=false"
+    PREFIX            ${CMAKE_BINARY_DIR}/_deps/rascal-model
+    SOURCE_DIR        ${RASCAL_MODEL_SRC_DIR}
+    CONFIGURE_COMMAND ""
+    BUILD_COMMAND     ""
+    INSTALL_COMMAND   ""
+    UPDATE_COMMAND    ""
+    TEST_COMMAND      ""
+)
+
 # Enforce fixed JSBSim version at configure time
 if(NOT JSBSIM_FIXED_TAG STREQUAL "v1.1.12")
     message(FATAL_ERROR "JSBSIM_FIXED_TAG has been modified to '${JSBSIM_FIXED_TAG}'. "
@@ -388,19 +431,21 @@ ExternalProject_Add_Step(jsbsim-repo post-install
 add_custom_target(copy_jsbsim_models ALL
     COMMAND ${CMAKE_COMMAND}
         -DUPSTREAM_SRC_DIR="${JSBSIM_SRC_DIR}"
+        -DRASCAL_SRC_DIR="${RASCAL_MODEL_SRC_DIR}"
         -DLOCAL_MODELS_DIR="${JSBSIM_CORESIM_DIR}/models"
         -DDST_MODELS_DIR="${UE_PLUGIN_SIMLIBS_DIR}/jsbsim/models"
         -DDST_ROOT_DIR="${UE_PLUGIN_SIMLIBS_DIR}/jsbsim"
         -P "${JSBSIM_MODEL_COPY_SCRIPT}"
     COMMAND ${CMAKE_COMMAND}
         -DUPSTREAM_SRC_DIR="${JSBSIM_SRC_DIR}"
+        -DRASCAL_SRC_DIR="${RASCAL_MODEL_SRC_DIR}"
         -DLOCAL_MODELS_DIR="${JSBSIM_CORESIM_DIR}/models"
         -DDST_MODELS_DIR="${UE_PLUGIN_SIMLIBS_DIR}/core_sim/jsbsim/models"
         -DDST_ROOT_DIR="${UE_PLUGIN_SIMLIBS_DIR}/core_sim/jsbsim"
         -P "${JSBSIM_MODEL_COPY_SCRIPT}"
     COMMENT "Copying merged JSBSim models to UE plugin SimLibs"
 )
-add_dependencies(copy_jsbsim_models jsbsim-repo)
+add_dependencies(copy_jsbsim_models jsbsim-repo rascal-model)
 
 # Add jsbsim as imported library
 add_library(jsbsim ${JSBSIM_LIBRARY_TYPE} IMPORTED)
@@ -757,6 +802,8 @@ elseif(UNIX)
     )
 endif()
 
+# BEGIN OPTIONAL ONNX RUNTIME
+if(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)
 if(APPLE)
     set(onnx_url https://github.com/microsoft/onnxruntime/releases/download/v1.12.1/onnxruntime-osx-universal2-1.12.1.tgz)
     set(onnx_hash SHA256=3dbea8861d40eb8bf0d0549c7d149cda26447e4cfee7e3f475918b15bbc446d4)
@@ -951,6 +998,9 @@ elseif(UNIX)
     )
 endif()
 
+endif()
+# END OPTIONAL ONNX RUNTIME
+
 # if(WIN32)
 #     # Set up dependency: cesium-native
 #     message("Setting up [cesium-native] dependency as an external project...")
@@ -1019,23 +1069,27 @@ if(BUILD_TESTING)
     add_custom_target(simlibs_test_runtime_dependencies
         COMMAND ${CMAKE_COMMAND} -E make_directory "${SIMLIBS_TEST_DIR}"
         COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${UE_PLUGIN_SIMLIBS_DIR}/shared_libs"
-            "${SIMLIBS_TEST_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${JSBSIM_CORESIM_DIR}/lib/$<IF:$<CONFIG:Release>,Release,Debug>"
             "${SIMLIBS_TEST_DIR}"
         COMMENT "Staging SimLibs test runtime dependencies"
     )
     add_dependencies(simlibs_test_runtime_dependencies jsbsim-repo)
-    if(UNIX AND NOT APPLE)
+    if(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME)
+        add_custom_command(TARGET simlibs_test_runtime_dependencies POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${UE_PLUGIN_SIMLIBS_DIR}/shared_libs" "${SIMLIBS_TEST_DIR}")
+    endif()
+    if(PROJECTAIRSIM_ENABLE_ONNX_RUNTIME AND UNIX AND NOT APPLE)
         add_dependencies(simlibs_test_runtime_dependencies zlib-external)
     endif()
 
     set(SIMLIBS_UNIT_TEST_TARGETS
         core_sim_gtests
         physics_gtests
+        matlab_physics_wrapper_gtests
         rendering_scene_gtests
         multirotor_api_gtests
+        matlab_control_wrapper_gtests
         rover_api_gtests
     )
 

@@ -19,7 +19,11 @@ license.md                   License
 
 The package exposes one final static library:
 
-- `ProjectAirSimCppClient`
+- Debug: `@PROJECTAIRSIM_CPP_CLIENT_LIB_PREFIX@ProjectAirSimCppClient@PROJECTAIRSIM_CPP_CLIENT_DEBUG_POSTFIX@@PROJECTAIRSIM_CPP_CLIENT_LIB_SUFFIX@`
+- Release, RelWithDebInfo, and MinSizeRel: `@PROJECTAIRSIM_CPP_CLIENT_LIB_PREFIX@ProjectAirSimCppClient@PROJECTAIRSIM_CPP_CLIENT_RELEASE_POSTFIX@@PROJECTAIRSIM_CPP_CLIENT_LIB_SUFFIX@`
+
+The `ProjectAirSim::Client` CMake target selects the library for the consumer's
+build configuration. These merged library names do not use `CMAKE_DEBUG_POSTFIX`.
 
 It contains the high-level client, message library, NNGI wrapper, and NNG static
 library. On Windows, consumers also link the Windows SDK/system libraries

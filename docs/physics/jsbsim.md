@@ -118,8 +118,9 @@ LiDAR, or radar data or provide Unreal terrain geometry. Use a client workflow
 without image displays instead of running the quadrotor camera demo unchanged.
 
 Project AirSim also provides [ArduPilot SITL integration](../controllers/ardupilot.md).
-The Rascal and quadrotor examples above use PX4; they do not demonstrate
-ArduPilot with these JSBSim models.
+The Rascal 110 can be flown with ArduPlane as well; see
+[ArduPlane with JSBSim physics](../controllers/ardupilot.md#arduplane-fixed-wing-with-jsbsim-physics).
+The quadrotor example above uses PX4 only.
 
 ## Ground Height Mode
 

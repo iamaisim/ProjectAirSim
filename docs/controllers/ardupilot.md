@@ -126,6 +126,67 @@ ArduPilot reports the tuned roll, pitch, and yaw values in its console. Copy the
 
 It is safe to ignore an `AP: Auto-Tune: failing to level` message if it appears during the procedure.
 
+## ArduPlane (fixed wing) with JSBSim physics
+
+Fixed-wing vehicles use the `arduplane-api` controller. It speaks ArduPilot's JSON simulator interface: ArduPlane SITL sends its servo outputs over UDP, and Project AirSim answers each packet with the vehicle state (IMU, position, attitude, velocity and airspeed). ArduPilot derives its own GPS, barometer and compass readings from that state, so the robot only needs an IMU sensor.
+
+Use it with `"physics-type": "jsbsim-physics"`. Each actuator named in `actuator-order` receives one ArduPilot output, and its `jsbsim-cmd` setting passes the value on to the JSBSim model.
+
+```jsonc
+"controller": {
+  "id": "ArduPlane_Controller",
+  "airframe-setup": "fixed-wing",
+  "type": "arduplane-api",
+  "arduplane-settings": {
+    "local-host-ip": "0.0.0.0",
+    "local-host-udp-port": 9002,
+    "lock-step": true,
+    "actuator-order": [
+      { "id": "Elevon_L_actuator", "channel": 1, "type": "surface", "scale": -1.0 },
+      { "id": "Elevon_R_actuator", "channel": 2, "type": "surface", "scale": -1.0 },
+      { "id": "Motor_actuator", "channel": 3, "type": "throttle" }
+    ]
+  }
+}
+```
+
+| Setting | Description |
+| ------- | ----------- |
+| `local-host-ip`, `local-host-udp-port` | Address Project AirSim listens on. ArduPilot's JSON interface sends to port 9002 for instance 0. |
+| `lock-step` | Wait for ArduPilot's answer before the next physics step, so both sides advance together. If ArduPilot stops answering, the simulation carries on and re-synchronizes when it returns. |
+| `lock-step-timeout-ms` | Longest wait for one answer. |
+| `actuator-order[].channel` | ArduPilot output number, starting at 1 (`SERVO1`). |
+| `actuator-order[].type` | `surface` maps PWM 1000-2000 to -1..1 around `trim-pwm` (default 1500). `throttle` maps PWM 1000-2000 to 0..1. |
+| `actuator-order[].scale` | Multiplier for the output, for example `-1.0` to reverse a control surface. |
+
+Start ArduPlane with the JSON model and a home location equal to the scene's `home-geo-point`:
+
+```bash
+build/sitl/bin/arduplane -w --model json:127.0.0.1 --speedup 1 \
+  --home <lat>,<lon>,<alt>,<heading> \
+  --defaults Tools/autotest/models/plane.parm,<vehicle>.parm \
+  --serial0 udpclient:127.0.0.1:14550
+```
+
+Load the scene before starting SITL. Check the direction of every control surface for a new vehicle: if the aircraft rolls or pitches away from the commanded attitude, change the sign of `scale` or the `SERVOn_REVERSED` parameter.
+
+### Rascal 110 example
+
+The [Rascal 110 example](../../client/python/example_user_scripts/jsbsim/rascal110/) flies the `Rascal110-JSBSim` model with ArduPlane:
+
+| Path under `rascal110/` | Purpose |
+| ----------------------- | ------- |
+| `hello_rascal110_arduplane.py` | Loads the scene and holds the simulator connection for ArduPlane |
+| `sim_config/scene_rascal110_arduplane.jsonc` | Scene configuration |
+| `sim_config/robot_rascal110_arduplane.jsonc` | JSBSim model paths, actuator mapping, and ArduPlane settings |
+| `rascal110_arduplane.parm` | ArduPlane parameters for a runway take-off without a transmitter |
+
+1. Start the simulation server and run `python client/python/example_user_scripts/jsbsim/rascal110/hello_rascal110_arduplane.py`.
+2. Start ArduPlane SITL with `--home 29.4296741,-95.16384722,7.5,180` and `--defaults Tools/autotest/models/plane.parm,<path>/rascal110_arduplane.parm`.
+3. Connect a ground station on UDP port 14550, select `TAKEOFF` mode and arm. The aircraft takes off from the runway, climbs to 60 m and loiters.
+
+The example uses ArduPlane's default attitude gains, which are not tuned for this model: roll tracking is slow and the aircraft weaves for a while when it joins a loiter circle.
+
 ---
 
 Copyright (C) Microsoft Corporation.  

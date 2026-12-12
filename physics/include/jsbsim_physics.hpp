@@ -82,6 +82,7 @@ class JSBSimPhysicsBody : public BasePhysicsBody {
   std::shared_ptr<JSBSim::FGFDMExec> model_;
   double jsbsim_dt_sec_ = kDefaultJSBSimDtSec;
   bool jsbsim_initialized_ = false;
+  bool turbulence_ = false;
   // Wind last given to JSBSim; NaN until the first step so it is always sent.
   Vector3 applied_wind_ =
       Vector3::Constant(std::numeric_limits<float>::quiet_NaN());

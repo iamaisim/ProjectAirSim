@@ -74,6 +74,7 @@ class Robot : public Actor {
   // used only by JSBSim physics and controller
   std::shared_ptr<JSBSim::FGFDMExec> GetJSBSimModel() const;
   double GetJSBSimDtSec() const;
+  bool GetJSBSimTurbulence() const;
   const JSBSimGroundSettings& GetJSBSimGroundSettings() const;
   const std::string& GetPhysicsConnectionSettings() const;
   void SetPhysicsConnectionSettings(const std::string& phys_conn_settings);

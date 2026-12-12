@@ -26,6 +26,7 @@
 #include "models/FGAuxiliary.h"
 #include "models/FGPropagate.h"
 #include "models/FGAccelerations.h"
+#include "models/atmosphere/FGWinds.h"
 
 
 
@@ -182,6 +183,23 @@ void JSBSimPhysicsBody::InitializeJSBSim(){
   }
 
   jsbsim_initialized_ = true;
+}
+
+void JSBSimPhysicsBody::ApplyWind() {
+  // The scene wind can change at any time (World.set_wind_velocity), so it is
+  // passed on whenever it differs from what JSBSim was last given.
+  if (!jsbsim_initialized_ || model_ == nullptr ||
+      env_wind_velocity_ == applied_wind_) {
+    return;
+  }
+  auto winds = model_->GetWinds();
+  if (winds == nullptr) {
+    return;
+  }
+  applied_wind_ = env_wind_velocity_;
+  winds->SetWindNED(applied_wind_.x() * MathUtils::meters_to_feets,
+                    applied_wind_.y() * MathUtils::meters_to_feets,
+                    applied_wind_.z() * MathUtils::meters_to_feets);
 }
 
 void JSBSimPhysicsBody::SetJSBSimAltitudeGrounded(float delta_altitude){
@@ -349,6 +367,7 @@ void JSBSimPhysicsModel::StepPhysicsBody(TimeNano dt_nanos,
     // Step 1 - Update physics body's data from robot's latest data
     fp_body->ReadRobotData();
     fp_body->EnsureJSBSimInitialized();
+    fp_body->ApplyWind();
 
     // Step 2 - Calculate kinematics
     next_kin = CalcNextKinematicsNoCollision(dt_sec, fp_body);

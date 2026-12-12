@@ -11,7 +11,9 @@
 #include "IHttpRouter.h"
 #include "IImageWrapper.h"
 #include "IImageWrapperModule.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "Tiles/TileCameraActor.h"
@@ -34,6 +36,13 @@ void ATileHttpServerActor::BeginPlay() {
   Super::BeginPlay();
 
   NormalizeZoomSettings();
+  // -TilePort=8081 on the command line overrides the port saved in the level,
+  // so a ground station that is already set up does not need to change.
+  int32 CommandLinePort = 0;
+  if (FParse::Value(FCommandLine::Get(), TEXT("TilePort="), CommandLinePort) &&
+      CommandLinePort > 0 && CommandLinePort < 65536) {
+    Port = CommandLinePort;
+  }
   if (bStartOnBeginPlay) {
     StartServer();
   }

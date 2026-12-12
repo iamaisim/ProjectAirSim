@@ -1,4 +1,8 @@
+import asyncio
+import ctypes
 import queue
+import sys
+import threading
 from threading import Thread
 from typing import Dict, List
 
@@ -18,12 +22,140 @@ from projectairsim.utils import projectairsim_log, unpack_image
 from projectairsim.types import Color
 
 
+def _screen_resolution_macos():
+    # Main display bounds in points, the coordinate space Cocoa windows (and so
+    # OpenCV's moveWindow) use, e.g. 2560x1440 for a 5K display at default scaling
+    import ctypes.util
+
+    class CGPoint(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+    class CGRect(ctypes.Structure):
+        _fields_ = [("origin", CGPoint), ("size", CGPoint)]
+
+    cg = ctypes.CDLL(ctypes.util.find_library("CoreGraphics"))
+    cg.CGMainDisplayID.restype = ctypes.c_uint32
+    cg.CGDisplayBounds.argtypes = [ctypes.c_uint32]
+    cg.CGDisplayBounds.restype = CGRect
+    bounds = cg.CGDisplayBounds(cg.CGMainDisplayID())
+    return int(bounds.size.x), int(bounds.size.y)
+
+
+def _screen_resolution_windows():
+    # Primary monitor size. GetSystemMetrics is scaled according to the calling
+    # process's DPI awareness, the same way the window coordinates OpenCV passes
+    # to SetWindowPos are, so positions stay consistent on scaled 4K/5K displays
+    # whether or not the process is DPI-aware.
+    user32 = ctypes.windll.user32
+    return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)  # SM_CX/CYSCREEN
+
+
+def _screen_resolution_x11():
+    # OpenCV's Linux GUI backends (Qt/GTK) position windows in X11 coordinates
+    # (natively or through XWayland). Prefer the primary monitor from XRandR,
+    # since the X screen spans all monitors combined.
+    import ctypes.util
+    import os
+
+    # Headless (no X server / XWayland to talk to): nothing to detect
+    if not os.environ.get("DISPLAY"):
+        return None
+    x11_path = ctypes.util.find_library("X11")
+    if not x11_path:
+        return None
+    x11 = ctypes.CDLL(x11_path)
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    x11.XDefaultScreen.argtypes = [ctypes.c_void_p]
+    x11.XDisplayWidth.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    x11.XDisplayHeight.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    x11.XDefaultRootWindow.restype = ctypes.c_ulong
+    x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+    x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+
+    display = x11.XOpenDisplay(None)
+    if not display:
+        return None
+    try:
+        try:
+
+            class XRRMonitorInfo(ctypes.Structure):
+                _fields_ = [
+                    ("name", ctypes.c_ulong),
+                    ("primary", ctypes.c_int),
+                    ("automatic", ctypes.c_int),
+                    ("noutput", ctypes.c_int),
+                    ("x", ctypes.c_int),
+                    ("y", ctypes.c_int),
+                    ("width", ctypes.c_int),
+                    ("height", ctypes.c_int),
+                    ("mwidth", ctypes.c_int),
+                    ("mheight", ctypes.c_int),
+                    ("outputs", ctypes.c_void_p),
+                ]
+
+            xrandr_path = ctypes.util.find_library("Xrandr")
+            if not xrandr_path:
+                raise OSError("libXrandr not found")
+            xrandr = ctypes.CDLL(xrandr_path)
+            xrandr.XRRGetMonitors.restype = ctypes.POINTER(XRRMonitorInfo)
+            xrandr.XRRGetMonitors.argtypes = [
+                ctypes.c_void_p,
+                ctypes.c_ulong,
+                ctypes.c_int,
+                ctypes.POINTER(ctypes.c_int),
+            ]
+            xrandr.XRRFreeMonitors.argtypes = [ctypes.POINTER(XRRMonitorInfo)]
+            count = ctypes.c_int(0)
+            monitors = xrandr.XRRGetMonitors(
+                display, x11.XDefaultRootWindow(display), 1, ctypes.byref(count)
+            )
+            if monitors and count.value > 0:
+                try:
+                    chosen = monitors[0]
+                    for i in range(count.value):
+                        if monitors[i].primary:
+                            chosen = monitors[i]
+                            break
+                    return chosen.width, chosen.height
+                finally:
+                    xrandr.XRRFreeMonitors(monitors)
+        except Exception:
+            pass  # XRandR unavailable, fall back to the whole X screen
+        screen = x11.XDefaultScreen(display)
+        return x11.XDisplayWidth(display, screen), x11.XDisplayHeight(display, screen)
+    finally:
+        x11.XCloseDisplay(display)
+
+
+def get_screen_resolution(default=(1920, 1080)):
+    """Return the primary screen's (width, height) in the coordinate space OpenCV
+    uses to position windows, or `default` if it can't be determined (e.g. no
+    display available).
+
+    Queries the OS through ctypes rather than a GUI toolkit: creating a Tk root
+    leaves Tcl Apple-event handlers installed on macOS, which crash the process
+    when OpenCV's HighGUI later pumps the Cocoa event loop."""
+    try:
+        if sys.platform == "darwin":
+            size = _screen_resolution_macos()
+        elif sys.platform == "win32":
+            size = _screen_resolution_windows()
+        else:
+            size = _screen_resolution_x11()
+        if size and size[0] > 0 and size[1] > 0:
+            return int(size[0]), int(size[1])
+    except Exception:
+        pass
+    return default
+
+
 class ImageDisplay:
     def __init__(
         self,
         num_subwin=3,
-        screen_res_x=1920,
-        screen_res_y=1080,
+        screen_res_x=None,
+        screen_res_y=None,
         subwin_width=400,
         subwin_height=225,
         subwin_y_pct=0.8,
@@ -35,8 +167,10 @@ class ImageDisplay:
 
             Args:
                 num_subwin (int, optional): Number of sub-windows. Defaults to 3.
-                screen_res_x (int, optional): Screen window width (x-axis) in pixels. Defaults to 1920.
-                screen_res_y (int, optional): Screen window height (y-axis) in pixels. Defaults to 1080.
+                screen_res_x (int, optional): Screen width (x-axis) in pixels. Defaults to
+                 the detected screen width, or 1920 if it can't be detected.
+                screen_res_y (int, optional): Screen height (y-axis) in pixels. Defaults to
+                 the detected screen height, or 1080 if it can't be detected.
                 subwin_width (int, optional): Sub-window width in pixels. Defaults to 400.
                 subwin_height (int, optional): Sub-window height in pixels. Defaults to 225.
                 subwin_y_pct (float, optional): Sub-window y percentage. Defaults to 0.8.
@@ -45,6 +179,13 @@ class ImageDisplay:
         """
         self.running = False
         self.runner = None
+
+        if screen_res_x is None or screen_res_y is None:
+            detected_x, detected_y = get_screen_resolution()
+            screen_res_x = screen_res_x or detected_x
+            screen_res_y = screen_res_y or detected_y
+        self.screen_res_x = screen_res_x
+        self.screen_res_y = screen_res_y
 
         self.win_positions = []
         gap = (screen_res_x - num_subwin * subwin_width) / (num_subwin + 1)
@@ -70,9 +211,32 @@ class ImageDisplay:
         return self.win_positions[subwin_idx]
 
     def start(self):
-        if not self.runner:
-            self.running = True
+        if self.runner:
+            return
 
+        if sys.platform == "darwin":
+            # On macOS, OpenCV's HighGUI (Cocoa) must only be used from the main
+            # thread, so run the display loop as an asyncio task on the main
+            # thread's event loop instead of in a background thread.
+            if threading.current_thread() is not threading.main_thread():
+                projectairsim_log().error(
+                    "ImageDisplay.start() must be called from the main thread on "
+                    "macOS; image display is disabled."
+                )
+                return
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                projectairsim_log().error(
+                    "ImageDisplay on macOS requires a running asyncio event loop "
+                    "(call start() from within an async function, e.g. one run by "
+                    "asyncio.run()); image display is disabled."
+                )
+                return
+            self.running = True
+            self.runner = loop.create_task(self.display_loop_async())
+        else:
+            self.running = True
             # OpenCV doesn't always pop-up the windows properly when running with
             # multi-processing, so just use multi-threading
             self.runner = Thread(target=self.display_loop)
@@ -80,7 +244,15 @@ class ImageDisplay:
 
     def stop(self):
         self.running = False
-        if self.runner and self.runner.is_alive():
+        if isinstance(self.runner, asyncio.Task):
+            # Task runs on this (main) thread's loop; it can't be awaited from a
+            # sync method, so cancel it and clean up the windows directly.
+            if not self.runner.done():
+                self.runner.cancel()
+            self.runner = None
+            self.destroy_windows()
+            cv2.waitKey(1)  # let Cocoa process the window close events
+        elif self.runner and self.runner.is_alive():
             self.runner.join()
             self.runner = None
 
@@ -146,35 +318,53 @@ class ImageDisplay:
         while not image_q.empty() and image_q.qsize() > self.buffer_size:
             image_q.get()
 
+    def display_step(self):
+        """Run one iteration of the display loop: show any pending images and
+        process window events."""
+        for image_name, win_info in list(self.named_windows.items()):
+            image_q = self.image_data[image_name]
+            if not image_q.empty():
+                image = image_q.get()
+
+                # Create window if not already visible
+                if not win_info["created"]:
+                    cv2.namedWindow(
+                        image_name,
+                        flags=cv2.WINDOW_GUI_NORMAL + cv2.WINDOW_AUTOSIZE,
+                    )
+                    if win_info["x"] is not None and win_info["y"] is not None:
+                        cv2.moveWindow(image_name, win_info["x"], win_info["y"])
+                    win_info["created"] = True
+
+                self.display_image(
+                    image,
+                    image_name,
+                    win_info["resize_x"],
+                    win_info["resize_y"],
+                )
+
+        key = cv2.waitKey(1)  # expensive, can take minimum 5~15 ms
+        if key == 27:  # Esc key
+            self.running = False
+
     def display_loop(self):
         while self.running:
-            for image_name, win_info in list(self.named_windows.items()):
-                image_q = self.image_data[image_name]
-                if not image_q.empty():
-                    image = image_q.get()
-
-                    # Create window if not already visible
-                    if not win_info["created"]:
-                        cv2.namedWindow(
-                            image_name,
-                            flags=cv2.WINDOW_GUI_NORMAL + cv2.WINDOW_AUTOSIZE,
-                        )
-                        if win_info["x"] is not None and win_info["y"] is not None:
-                            cv2.moveWindow(image_name, win_info["x"], win_info["y"])
-                        win_info["created"] = True
-
-                    self.display_image(
-                        image,
-                        image_name,
-                        win_info["resize_x"],
-                        win_info["resize_y"],
-                    )
-
-            key = cv2.waitKey(1)  # expensive, can take minimum 5~15 ms
-            if key == 27:  # Esc key
-                self.running = False
+            self.display_step()
 
         self.destroy_windows()
+
+    async def display_loop_async(self):
+        """Display loop run as an asyncio task on the main thread (used on macOS,
+        where OpenCV's GUI functions must be called from the main thread)."""
+        try:
+            while self.running:
+                self.display_step()
+                # Yield to the event loop so the client's async tasks keep running
+                await asyncio.sleep(0.01)
+        except asyncio.CancelledError:
+            pass
+        finally:
+            self.destroy_windows()
 
     def display_image(
         self,

@@ -176,6 +176,45 @@ TEST(JSBSimPhysicsModel, UsesConfiguredJSBSimDtAsMaximumSubstep) {
   EXPECT_DOUBLE_EQ(robot.GetJSBSimModel()->GetDeltaT(), 0.01);
 }
 
+TEST(JSBSimPhysicsModel, TickEqualToJSBSimDtIsASingleJSBSimStep) {
+  // 0.004 s is not exact as a 32-bit float: the tick arrives 1.9e-10 s longer
+  // than the configured JSBSim step and must not cause a second, tiny step.
+  auto robot = projectairsim::Scene::MakeRobot("equal_pas_tick",
+                                               GetProjectAirSimPluginPath());
+  auto config = MakeJSBSimRobotConfig();
+  config["jsbsim-dt"] = 0.004;
+  projectairsim::Scene::LoadRobot(robot, config);
+  robot.SetStartLanded(false);
+
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+  constexpr TimeNano kFourMsNanos = 4000000;
+
+  model.StepPhysicsBody(kFourMsNanos, body);
+  const auto frame_after_first_tick = robot.GetJSBSimModel()->GetFrame();
+  model.StepPhysicsBody(kFourMsNanos, body);
+
+  EXPECT_EQ(robot.GetJSBSimModel()->GetFrame() - frame_after_first_tick, 1u);
+  EXPECT_NEAR(robot.GetJSBSimModel()->GetSimTime(), 0.008, 1e-8);
+  EXPECT_DOUBLE_EQ(robot.GetJSBSimModel()->GetDeltaT(), 0.004);
+}
+
+TEST(JSBSimPhysicsModel, LongTickIsSplitIntoEqualSubsteps) {
+  auto robot = MakeJSBSimRobot("uneven_pas_tick");   // jsbsim-dt 0.01
+  robot.SetStartLanded(false);
+
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+  constexpr TimeNano kTwentyFiveMsNanos = 25000000;
+
+  model.StepPhysicsBody(kTwentyFiveMsNanos, body);
+  const auto frame_after_first_tick = robot.GetJSBSimModel()->GetFrame();
+  model.StepPhysicsBody(kTwentyFiveMsNanos, body);
+
+  EXPECT_EQ(robot.GetJSBSimModel()->GetFrame() - frame_after_first_tick, 3u);
+  EXPECT_NEAR(robot.GetJSBSimModel()->GetSimTime(), 0.05, 1e-8);
+}
+
 TEST(JSBSimPhysicsModel, CalcNextKinematicsGrounded) {
   projectairsim::JSBSimPhysicsModel model;
   const projectairsim::Vector3 position = {1.0f, 2.0f, -3.0f};

@@ -303,9 +303,11 @@ else()
     if(PROJECTAIRSIM_USE_UE_TOOLCHAIN)
         # CMAKE_CXX_FLAGS is also used by CMake's initial compiler link test,
         # before the project-specific linker and standard-library settings apply.
-        set(JSBSIM_CXX_FLAGS "${CMAKE_CXX_FLAGS} -stdlib=libc++ -L${UE_LIBCXX_LIB_DIR}")
-        set(JSBSIM_LINKER_FLAGS "-stdlib=libc++ -L${UE_LIBCXX_LIB_DIR} -pthread")
-        set(JSBSIM_STANDARD_LIBRARIES "-Wl,--start-group ${UE_LIBCXX_LIB_DIR}/libc++.a ${UE_LIBCXX_LIB_DIR}/libc++abi.a -Wl,--end-group")
+        set(JSBSIM_CXX_FLAGS "${CMAKE_CXX_FLAGS} -stdlib=libc++")
+        set(JSBSIM_LINKER_FLAGS "-stdlib=libc++ -pthread")
+        # v21 keeps libc++ in the engine tree, outside its SDK sysroot.
+        # Preserve the parent toolchain's library search path for JSBSim.
+        set(JSBSIM_STANDARD_LIBRARIES "${CMAKE_CXX_STANDARD_LIBRARIES}")
     else()
         set(JSBSIM_CXX_FLAGS "-stdlib=libc++")
         set(JSBSIM_LINKER_FLAGS "-stdlib=libc++ -lc++abi")
@@ -341,6 +343,8 @@ if(APPLE)
 endif()
 if(UNIX AND PROJECTAIRSIM_USE_UE_TOOLCHAIN)
     list(APPEND JSBSIM_CMAKE_ARGS
+        -DCMAKE_TOOLCHAIN_FILE=${UNREAL_LINUX_TOOLCHAIN}
+        -DUE_ROOT_PATH:PATH=${UE_ROOT_PATH}
         -DCMAKE_SYSROOT=${CMAKE_SYSROOT}
         -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=${CMAKE_FIND_ROOT_PATH_MODE_PROGRAM}
         -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=${CMAKE_FIND_ROOT_PATH_MODE_LIBRARY}
@@ -570,7 +574,9 @@ if(APPLE)
     set(ASSIMP_BUILD_ZLIB OFF)
     set(ASSIMP_ZLIB_ARGS -DZLIB_HOME:PATH=${ZLIB_HOME})
 elseif(PROJECTAIRSIM_USE_UE_TOOLCHAIN)
-    set(ASSIMP_LINKER_FLAGS "-stdlib=libc++ -L${UE_LIBCXX_LIB_DIR} -lc++abi")
+    # The toolchain supplies libc++ for C++ links. Adding libc++abi to common
+    # linker flags also affects CMake's C compiler probe and breaks v21.
+    set(ASSIMP_LINKER_FLAGS "")
     set(ASSIMP_BUILD_ZLIB ON)
     set(ASSIMP_ZLIB_ARGS "")
 else()
@@ -681,7 +687,9 @@ endif()
 message("EIGEN_INCLUDE_DIR set to ${EIGEN_INCLUDE_DIR}")
 
 message("Packaging [Eigen3] headers to ${UE_PLUGIN_SIMLIBS_DIR}/eigen")
-file(COPY ${EIGEN_INCLUDE_DIR}/ DESTINATION ${UE_PLUGIN_SIMLIBS_DIR}/eigen/include)
+file(COPY ${EIGEN_INCLUDE_DIR}/
+     DESTINATION ${UE_PLUGIN_SIMLIBS_DIR}/eigen/include
+     PATTERN ".git" EXCLUDE)
 
 # Set up dependency: Google Test
 FetchContent_Declare(
@@ -738,15 +746,74 @@ elseif(UNIX)
     if(PROJECTAIRSIM_USE_UE_TOOLCHAIN)
         # UE cross-compiler targets a CentOS 7 sysroot (glibc 2.17).  Tell OpenSSL to use
         # the same clang and sysroot so the compiled objects only reference old glibc symbols.
-        set(OPENSSL_CONFIGURE_COMMAND
-            ${CMAKE_COMMAND} -E env
-                CC=${CMAKE_C_COMPILER}
-                "CFLAGS=--sysroot=${CMAKE_SYSROOT}"
-            <SOURCE_DIR>/Configure linux-x86_64
-                --${OPENSSL_BUILD_TYPE}
-                --prefix=${CMAKE_BINARY_DIR}/_deps/openssl-install
-                no-tests no-shared no-module
-        )
+        if(CMAKE_HOST_WIN32)
+            # OpenSSL's Configure file is a Perl script and cannot be launched
+            # directly by Windows. Run only this configure phase in WSL; the
+            # compiler remains Unreal's Windows-hosted Linux cross compiler.
+            # wslpath cannot translate subst drives. The orchestrator supplies
+            # the backing path while CMake/Ninja retain the short drive path.
+            if(DEFINED ENV{PROJECTAIRSIM_WINDOWS_REAL_BUILD_DIR} AND
+               NOT "$ENV{PROJECTAIRSIM_WINDOWS_REAL_BUILD_DIR}" STREQUAL "")
+                file(TO_CMAKE_PATH "$ENV{PROJECTAIRSIM_WINDOWS_REAL_BUILD_DIR}" OPENSSL_WSL_BUILD_DIR)
+            else()
+                set(OPENSSL_WSL_BUILD_DIR "${CMAKE_BINARY_DIR}")
+            endif()
+            set(OPENSSL_WSL_SOURCE_DIR "${OPENSSL_WSL_BUILD_DIR}/_deps/openssl/src/openssl-external")
+            set(OPENSSL_WSL_INSTALL_DIR "${OPENSSL_WSL_BUILD_DIR}/_deps/openssl-install")
+            execute_process(
+                COMMAND wsl.exe --distribution Ubuntu-22.04 -- wslpath -a "${OPENSSL_WSL_SOURCE_DIR}"
+                OUTPUT_VARIABLE OPENSSL_WSL_SOURCE_DIR
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                COMMAND_ERROR_IS_FATAL ANY
+            )
+            execute_process(
+                COMMAND wsl.exe --distribution Ubuntu-22.04 -- wslpath -a "${OPENSSL_WSL_INSTALL_DIR}"
+                OUTPUT_VARIABLE OPENSSL_WSL_INSTALL_DIR
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                COMMAND_ERROR_IS_FATAL ANY
+            )
+            execute_process(
+                COMMAND wsl.exe --distribution Ubuntu-22.04 -- wslpath -a "${CMAKE_C_COMPILER}"
+                OUTPUT_VARIABLE OPENSSL_WSL_C_COMPILER
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                COMMAND_ERROR_IS_FATAL ANY
+            )
+            execute_process(
+                COMMAND wsl.exe --distribution Ubuntu-22.04 -- wslpath -a "${CMAKE_SYSROOT}"
+                OUTPUT_VARIABLE OPENSSL_WSL_SYSROOT
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                COMMAND_ERROR_IS_FATAL ANY
+            )
+            string(REPLACE "Program Files/Epic Games" "PROGRA~1/EPICGA~1"
+                OPENSSL_WINDOWS_SYSROOT "${CMAKE_SYSROOT}")
+            if(NOT EXISTS "${OPENSSL_WINDOWS_SYSROOT}/usr/include/inttypes.h")
+                message(FATAL_ERROR "OpenSSL cross-build requires a Windows-visible Unreal sysroot without spaces: ${OPENSSL_WINDOWS_SYSROOT}")
+            endif()
+            set(OPENSSL_CONFIGURE_COMMAND
+                wsl.exe --distribution Ubuntu-22.04 -- bash -lc
+                "cd '${OPENSSL_WSL_SOURCE_DIR}' && ln -sfn '${OPENSSL_WSL_C_COMPILER}' .projectairsim-clang && CC='./.projectairsim-clang' CFLAGS='--target=x86_64-unknown-linux-gnu --sysroot=${OPENSSL_WINDOWS_SYSROOT}' perl ./Configure linux-x86_64 --${OPENSSL_BUILD_TYPE} --prefix='${OPENSSL_WSL_INSTALL_DIR}' no-tests no-shared no-module no-asm"
+            )
+            set(OPENSSL_BUILD_COMMAND
+                wsl.exe --distribution Ubuntu-22.04 -- bash -lc
+                "cd '${OPENSSL_WSL_SOURCE_DIR}' && make build_libs"
+            )
+            set(OPENSSL_INSTALL_COMMAND
+                wsl.exe --distribution Ubuntu-22.04 -- bash -lc
+                "cd '${OPENSSL_WSL_SOURCE_DIR}' && make install_dev"
+            )
+        else()
+            set(OPENSSL_CONFIGURE_COMMAND
+                ${CMAKE_COMMAND} -E env
+                    CC=${CMAKE_C_COMPILER}
+                    "CFLAGS=--sysroot=${CMAKE_SYSROOT}"
+                <SOURCE_DIR>/Configure linux-x86_64
+                    --${OPENSSL_BUILD_TYPE}
+                    --prefix=${CMAKE_BINARY_DIR}/_deps/openssl-install
+                    no-tests no-shared no-module
+            )
+            set(OPENSSL_BUILD_COMMAND make build_libs)
+            set(OPENSSL_INSTALL_COMMAND make install_dev)
+        endif()
     else()
         # System toolchain: still force static-only build for consistency.
         set(OPENSSL_CONFIGURE_COMMAND
@@ -773,9 +840,9 @@ elseif(UNIX)
         CONFIGURE_COMMAND       ${OPENSSL_CONFIGURE_COMMAND}
         # Build/install only static runtime + dev artifacts; avoid build_sw/install_sw
         # which attempt to link provider DSOs (e.g., providers/legacy.so).
-        BUILD_COMMAND           make build_libs
+        BUILD_COMMAND           ${OPENSSL_BUILD_COMMAND}
         BUILD_BYPRODUCTS        ${OPENSSL_CRYPTO_LIBRARY} ${OPENSSL_SSL_LIBRARY}
-        INSTALL_COMMAND         make install_dev
+        INSTALL_COMMAND         ${OPENSSL_INSTALL_COMMAND}
         TEST_COMMAND            ""  # disable test step
     )
     message("OPENSSL_LIB_DIR set to ${OPENSSL_LIB_DIR}")
@@ -828,6 +895,7 @@ elseif(UNIX)
         TEST_COMMAND            ""  # disable test step
         CMAKE_ARGS
             ${ZLIB_TOOLCHAIN_CMAKE_ARGS}
+            -DCMAKE_TOOLCHAIN_FILE=${UNREAL_LINUX_TOOLCHAIN}
             -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
             -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
             -DCMAKE_POSITION_INDEPENDENT_CODE=True
@@ -875,6 +943,29 @@ if(NOT onnxruntime_POPULATED)
     message("Packaging [onnxruntime] to ${UE_PLUGIN_SIMLIBS_DIR}/shared_libs")
     file(COPY "${ONNX_INCLUDE_DIR}" DESTINATION "${UE_PLUGIN_SIMLIBS_DIR}/shared_libs/onnxruntime")
     file(COPY "${ONNX_LIB_DIR}" DESTINATION "${UE_PLUGIN_SIMLIBS_DIR}/shared_libs" FILES_MATCHING PATTERN "*onn*.dll" PATTERN "*onn*.lib" PATTERN "*.so*" PATTERN "*.dylib*")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # ONNX Runtime's Linux archive can contain only the versioned soname.
+        file(GLOB ONNX_VERSIONED_LIBS "${ONNX_LIB_DIR}/libonnxruntime.so.*")
+        list(SORT ONNX_VERSIONED_LIBS COMPARE NATURAL ORDER DESCENDING)
+        if(NOT ONNX_VERSIONED_LIBS)
+            message(FATAL_ERROR "ONNX Runtime Linux shared library is missing under ${ONNX_LIB_DIR}")
+        endif()
+        list(GET ONNX_VERSIONED_LIBS 0 ONNX_VERSIONED_LIB)
+        if(NOT EXISTS "${UE_PLUGIN_SIMLIBS_DIR}/shared_libs/libonnxruntime.so")
+            file(COPY_FILE "${ONNX_VERSIONED_LIB}" "${UE_PLUGIN_SIMLIBS_DIR}/shared_libs/libonnxruntime.so" ONLY_IF_DIFFERENT)
+        endif()
+
+        # UE 5.7 also ships a CPU-only libonnxruntime.so for NNERuntimeORT.
+        # LinuxToolChain converts full library paths beginning with "lib" to
+        # the generic -l<name> form, which can select Unreal's copy first.
+        # A non-lib-prefixed alias makes UBT emit an exact -l:<file> argument
+        # while preserving ONNX Runtime's versioned SONAME for runtime loading.
+        file(COPY_FILE
+            "${ONNX_VERSIONED_LIB}"
+            "${UE_PLUGIN_SIMLIBS_DIR}/shared_libs/ProjectAirSimOnnxRuntime.so"
+            ONLY_IF_DIFFERENT
+        )
+    endif()
 
     if(NOT APPLE)
         add_definitions(-DUSE_CUDA)
@@ -910,7 +1001,18 @@ if(APPLE)
         IMPORTED_LOCATION "${ONNXRUNTIME_LIBRARY}"
     )
 elseif(UNIX)
+    # Windows-hosted extraction of the Linux archive may not preserve the
+    # unversioned .so symlink. Prefer it when present, otherwise use the
+    # versioned SONAME shipped in the archive.
     set(ONNXRUNTIME_LIBRARY "${ONNX_LIB_DIR}/libonnxruntime.so")
+    if(NOT EXISTS "${ONNXRUNTIME_LIBRARY}")
+        file(GLOB _ONNXRUNTIME_SO_FILES "${ONNX_LIB_DIR}/libonnxruntime.so.*")
+        list(SORT _ONNXRUNTIME_SO_FILES)
+        list(GET _ONNXRUNTIME_SO_FILES 0 ONNXRUNTIME_LIBRARY)
+    endif()
+    if(NOT EXISTS "${ONNXRUNTIME_LIBRARY}")
+        message(FATAL_ERROR "ONNX Runtime shared library not found under ${ONNX_LIB_DIR}")
+    endif()
     if(PROJECTAIRSIM_USE_UE_TOOLCHAIN)
         function(projectairsim_resolve_ue_runtime_library OUTPUT_VARIABLE LIBRARY_NAME)
             set(SEARCH_DIRECTORIES ${ARGN})

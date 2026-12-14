@@ -229,7 +229,12 @@ jobs:
       run: |-
         set -euo pipefail
         # Development Editor uses this job's existing Release SimLibs.
-        "$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" ShaderCompileWorker Linux Development -waitmutex
+        # Installed Unreal builds ship a prebuilt ShaderCompileWorker without its
+        # Target.cs, so UnrealBuildTool cannot build it (RulesError). Build only
+        # when the binary is missing, as with source-built engines.
+        if [ ! -x "$UE_ROOT/Engine/Binaries/Linux/ShaderCompileWorker" ]; then
+          "$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" ShaderCompileWorker Linux Development -waitmutex
+        fi
         "$UE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" BlocksEditor Linux Development \
           -project="$(pwd)/unreal/Blocks/Blocks.uproject" -waitmutex
         test -x "$UE_ROOT/Engine/Binaries/Linux/ShaderCompileWorker"

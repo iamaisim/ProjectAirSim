@@ -27,7 +27,11 @@ namespace projectairsim {
 namespace client {
 namespace internal {
 
-std::string v_str_version;  // Client library version
+#ifndef PROJECTAIRSIM_CLIENT_VERSION
+#define PROJECTAIRSIM_CLIENT_VERSION ""
+#endif
+
+std::string v_str_version = PROJECTAIRSIM_CLIENT_VERSION;
 
 std::vector<float> ParseStringWithSpacesToFloatArray(const std::string& str) {
   std::vector<float> vec_float;

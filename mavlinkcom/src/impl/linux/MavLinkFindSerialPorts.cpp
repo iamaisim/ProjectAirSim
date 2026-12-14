@@ -3,8 +3,15 @@
 
 // MIT License. All rights reserved.
 
+// Unreal's packaged libc headers hide POSIX declarations unless a feature
+// profile is selected explicitly during the Windows-hosted cross-build.
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE 1
+#endif
+
 #include <codecvt>
 #include <cstdio>
+#include <stdio.h>
 #include <iostream>
 #include <locale>
 #include <memory>
@@ -12,6 +19,11 @@
 
 #include "MavLinkConnection.hpp"
 #include "Utils.hpp"
+
+// The Windows-hosted Unreal libc SDK does not declare these POSIX functions
+// in its stdio headers, although the target Linux libc provides them.
+extern "C" FILE* popen(const char* command, const char* mode);
+extern "C" int pclose(FILE* stream);
 
 using namespace mavlinkcom;
 using namespace mavlinkcom_impl;

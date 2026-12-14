@@ -115,7 +115,29 @@ try {
     if (Test-Path -LiteralPath $destination) {
         Remove-Item -LiteralPath $destination -Recurse -Force
     }
-    Move-Item -LiteralPath $stagedSuv -Destination $destination
+    # Virus scanners can briefly hold extracted .uasset files open on Windows.
+    # A rename then raises MoveDirectoryItemIOError even though the destination
+    # is writable. Retry before falling back to a recursive copy.
+    $installed = $false
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            Move-Item -LiteralPath $stagedSuv -Destination $destination -ErrorAction Stop
+            $installed = $true
+            break
+        }
+        catch {
+            if ($_.Exception -isnot [System.IO.IOException] -and
+                $_.Exception -isnot [System.UnauthorizedAccessException]) {
+                throw
+            }
+            if ($attempt -lt 5) {
+                Start-Sleep -Seconds 2
+            }
+        }
+    }
+    if (-not $installed) {
+        Copy-Item -LiteralPath $stagedSuv -Destination $destination -Recurse -Force -ErrorAction Stop
+    }
     Write-Host "Installed merged UE 5.2 SUV assets at: $destination"
     if (Test-Path -LiteralPath $legacyDirectory) {
         Remove-Item -LiteralPath $legacyDirectory -Recurse -Force

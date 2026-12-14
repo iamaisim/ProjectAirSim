@@ -56,6 +56,7 @@ class ReleaseToolsTests(unittest.TestCase):
             packaged = root / "Packaged"
             packaged.mkdir()
             (packaged / "Example.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+            (packaged / 'projectairsim_server.log').write_text('previous run')
             output = root / "ProjectAirSim-v-test-Example-Linux.zip"
             subprocess.run(
                 [
@@ -85,6 +86,17 @@ class ReleaseToolsTests(unittest.TestCase):
             with zipfile.ZipFile(output) as archive:
                 self.assertIn("Example.sh", archive.namelist())
                 self.assertIn("build-manifest.json", archive.namelist())
+                self.assertNotIn('projectairsim_server.log', archive.namelist())
+            (packaged / 'build-manifest.json').write_text('{}')
+            failed = subprocess.run([
+                sys.executable, str(TOOLS_DIR / 'create_release_archive.py'),
+                '--source-dir', str(packaged), '--output', str(root / 'stale.zip'),
+                '--source-tag', 'test', '--source-sha', 'sha', '--component', 'Example',
+                '--platform', 'Linux', '--unreal-version', '5.7',
+            ], capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn('stale build-manifest', failed.stderr)
+            self.assertFalse((root / 'stale.zip').exists())
 
 
 if __name__ == "__main__":

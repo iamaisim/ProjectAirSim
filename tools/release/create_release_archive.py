@@ -9,6 +9,8 @@ import json
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from verify_release_archive import check_payload, verify_archive
+from linux_runtime_policy import link_only_runtime_path, audit_runtime_file
 
 
 def parse_args() -> argparse.Namespace:
@@ -40,6 +42,18 @@ def main() -> int:
     if not source_dir.is_dir():
         raise RuntimeError(f"Source directory does not exist: {source_dir}")
     files = sorted(path for path in source_dir.rglob("*") if path.is_file())
+    if any(path.name == 'build-manifest.json' for path in files):
+        raise RuntimeError('Input contains a stale build-manifest.json')
+    # Runtime executions may leave logs in a reused cook. Never ship them.
+    files = [path for path in files if path.name.lower() != 'projectairsim_server.log']
+    if args.platform == 'Linux' and args.component not in ('Plugins', 'ROS2Cpp', 'CppClient'):
+        files = [path for path in files if not link_only_runtime_path(path.relative_to(source_dir).as_posix())]
+        for path in files:
+            with path.open('rb') as stream:
+                audit_runtime_file(path.relative_to(source_dir).as_posix(), stream)
+    for path in files:
+        with path.open('rb') as stream:
+            check_payload(path.relative_to(source_dir).as_posix(), stream, args.platform)
     if not files:
         raise RuntimeError(f"Source directory is empty: {source_dir}")
 
@@ -85,6 +99,7 @@ def main() -> int:
             json.dumps(build_manifest, indent=2, sort_keys=True) + "\n",
         )
 
+    verify_archive(output, args.platform, args.source_sha)
     archive_sha = sha256_file(output)
     sidecar_manifest = {
         **{key: value for key, value in build_manifest.items() if key != "files"},

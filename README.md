@@ -171,17 +171,15 @@ Project AirSim has three primary layers:
 For more detail, see the
 [Project AirSim architecture overview](docs/development/use_source.md#airsim-v-next-architecture-overview).
 
-### Experimental Unity Host Reference
+### Unity Host Integration
 
 The repository also contains an
-[experimental Unity host integration](unity/README.md) composed of a Unity
+[Unity host integration](unity/README.md) composed of a Unity
 example project and a native wrapper around the Project AirSim simulation
 libraries. It is retained as reference code that demonstrates how another 3D
 engine can host the common simulation core.
 
-The Unity integration is **not currently maintained, validated, packaged, or
-supported by IAMAI** and is not part of the supported-platform matrix. Do not
-assume compatibility with current Project AirSim or Unity releases.
+The Unity integration is **not actively maintained**.
 
 ## Key Integrations and Reference Documentation
 

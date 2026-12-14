@@ -25,7 +25,7 @@ default:
 	@echo " rebuild_all = Clean, build, test, and package Debug and Release SimLibs"
 	@echo " clean = Clean macOS SimLibs build files and staged outputs"
 	@echo
-	@echo " --unity = Include experimental Unity native artifacts (default: off)"
+	@echo " --unity = Include Unity native artifacts (default: off)"
 	@echo " simlibs_debug = Build SimLibs for Debug"
 	@echo " simlibs_release = Build SimLibs for Release"
 	@echo " test_simlibs_debug = Test SimLibs for Debug"

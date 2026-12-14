@@ -26,7 +26,7 @@ default:
 	@echo. all_no_test = Build + Package everything
 	@echo. clean = Clean sim libs and Blocks build files
 	@echo.
-	@echo. --unity = Include experimental Unity native artifacts ^(default: off^)
+	@echo. --unity = Include Unity native artifacts ^(default: off^)
 	@echo. simlibs_debug = Build sim libs for Debug
 	@echo. simlibs_release = Build sim libs for Release
 	@echo. test_simlibs_debug = Test sim libs for Debug

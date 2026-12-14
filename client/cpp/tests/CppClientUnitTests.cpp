@@ -47,6 +47,13 @@ bool TestAsyncResultStartsNotCanceled() {
                 "Async result provider should start not canceled");
 }
 
+bool TestClientVersionMatchesPackageVersion() {
+  return Expect(
+      std::string(asc::Client::GetVersion()) ==
+          PROJECTAIRSIM_EXPECTED_CLIENT_VERSION,
+      "Client::GetVersion should match the CMake package version");
+}
+
 std::string SuccessResponse(int id, const json& result) {
   return pas::ResponseMessage(id, result, asc::kClientAPIVersion).Serialize();
 }
@@ -1647,6 +1654,7 @@ int main() {
   int failed = 0;
 
   failed += TestAsyncResultStartsNotCanceled() ? 0 : 1;
+  failed += TestClientVersionMatchesPackageVersion() ? 0 : 1;
   failed += TestRequestBeforeConnectFails() ? 0 : 1;
   failed += TestConnectAndRequest() ? 0 : 1;
   failed += TestGetBuildCommitHashUsesExpectedServiceMethod() ? 0 : 1;

@@ -209,6 +209,7 @@ target_compile_definitions(ProjectAirsimClient
         NNG_STATIC_LIB
     PRIVATE
         PROJECTAIRSIMCLIENT_LIB_BUILD
+        PROJECTAIRSIM_CLIENT_VERSION="${PROJECT_VERSION}"
         MSGPACK_NO_BOOST
 )
 
@@ -258,7 +259,10 @@ END
     add_custom_command(
         OUTPUT ${PROJECTAIRSIM_CPP_CLIENT_FINAL_LIB}
         COMMAND ${CMAKE_COMMAND} -E remove -f ${PROJECTAIRSIM_CPP_CLIENT_FINAL_LIB}
-        COMMAND /bin/sh -c "\"$1\" -M < \"$2\"" sh ${CMAKE_AR} ${PROJECTAIRSIM_CPP_CLIENT_MRI_SCRIPT}
+        COMMAND ${CMAKE_COMMAND}
+                "-DARCHIVER=${CMAKE_AR}"
+                "-DMRI_SCRIPT=${PROJECTAIRSIM_CPP_CLIENT_MRI_SCRIPT}"
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/merge_static_archive.cmake
         DEPENDS ProjectAirsimClient ProjectAirSimMessageLib NNGI nng ${PROJECTAIRSIM_CPP_CLIENT_MRI_SCRIPT}
         COMMENT "Creating merged ProjectAirSimCppClient static library"
         VERBATIM
@@ -347,6 +351,7 @@ target_compile_definitions(ProjectAirsimClientMocked
         NNG_STATIC_LIB
     PRIVATE
         PROJECTAIRSIMCLIENT_LIB_BUILD
+        PROJECTAIRSIM_CLIENT_VERSION="${PROJECT_VERSION}"
         MSGPACK_NO_BOOST
 )
 
@@ -388,6 +393,10 @@ add_executable(user_radar_scenario
 
 add_executable(cpp_client_mocked_unit_tests
     tests/CppClientUnitTests.cpp
+)
+target_compile_definitions(cpp_client_mocked_unit_tests
+    PRIVATE
+        PROJECTAIRSIM_EXPECTED_CLIENT_VERSION="${PROJECT_VERSION}"
 )
 
 add_executable(cpp_client_unit_tests

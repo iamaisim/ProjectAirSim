@@ -243,12 +243,30 @@ public class ProjectAirSim : ModuleRules
             if (buildType == "Debug")
                 liststrLibraries.Add(PluginDirectory + "/SimLibs/lvmon/" + buildType + "/liblvmon.a");
 
+            // The non-lib-prefixed alias makes LinuxToolChain emit an exact -l: argument
+            // instead of resolving UE 5.7's CPU-only NNERuntimeORT libonnxruntime.so first.
+            // SimLibs only creates it when ONNX Runtime is enabled.
+            if (enableOnnxRuntime)
+                liststrLibraries.Add(PluginDirectory + "/SimLibs/shared_libs/ProjectAirSimOnnxRuntime.so");
+
             if (enableOnnxRuntime)
             {
-                var onnx_files = Directory.GetFiles(PluginDirectory + "/SimLibs/shared_libs");
+                // Link aliases stay in SimLibs for consumer builds. Runtime staging
+                // contains SONAMEs and dynamically loaded ONNX providers only.
+                var onnx_files = Directory.GetFiles(PluginDirectory + "/SimLibs/shared_libs", "*.so*");
                 foreach (var file in onnx_files)
                 {
                     var fileName = Path.GetFileName(file);
+                    // These files remain available for linking the source plugin.
+                    if (fileName == "ProjectAirSimOnnxRuntime.so" || fileName == "libonnxruntime.so"
+                        || fileName == "libz.so" || fileName.StartsWith("libtbb"))
+                        continue;
+                    if (!(fileName.StartsWith("libonnxruntime.so.")
+                        || fileName == "libonnxruntime_providers_shared.so"
+                        || fileName == "libonnxruntime_providers_cuda.so"
+                        || fileName == "libonnxruntime_providers_tensorrt.so"
+                        || fileName.StartsWith("libz.so.")))
+                        throw new BuildException("Unreviewed Linux runtime dependency: " + fileName);
                     // UBA can alias a symlink and its target while parallel copy actions
                     // are running. Copy from the real file, keeping every runtime name
                     // (including the versioned SONAME) in the output directory.

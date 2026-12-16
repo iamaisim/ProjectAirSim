@@ -129,6 +129,28 @@ class World::Impl {
                           const json& json_params,
                           bool* pf_result_out) const;
 
+  // Convert and assign inside the caller's exception-to-Status boundary.
+  template <typename T>
+  Status RequestWorldValue(const std::string& method, const json& params,
+                           T* output) const {
+    json result;
+    const Status status = RequestWorldJson(method, params, &result);
+    if (status == Status::OK && output != nullptr) *output = result.get<T>();
+    return status;
+  }
+
+  Status RequestWorldValue(const std::string& method, const json& params,
+                           Vector3* output) const {
+    json result;
+    const Status status = RequestWorldJson(method, params, &result);
+    if (status != Status::OK || output == nullptr) return status;
+    if (!result.is_array() || result.size() < 3) return Status::Failed;
+    const Vector3 converted{result[0].get<float>(), result[1].get<float>(),
+                            result[2].get<float>()};
+    *output = converted;
+    return Status::OK;
+  }
+
  protected:
   static Status MakeAbsoluteSimConfigPath(
       const std::filesystem::path& path_in,
@@ -210,35 +232,23 @@ ASC_DECL const char* World::GetParentTopic(void) const {
 }
 
 ASC_DECL Status World::GetSimClockType(std::string* pstr_clock_type_out) const {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson("GetSimClockType", json::object(),
-                                               &result));
-  if (pstr_clock_type_out != nullptr) *pstr_clock_type_out = result.get<std::string>();
-  return (Status::OK);
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue("GetSimClockType", json::object(),
+                                               pstr_clock_type_out));
 }
 
 ASC_DECL Status World::GetSimTime(std::int64_t* ptime_nanos_out) const {
-  json result;
   RETURN_CATCH_STATUS(
-      pimpl_->RequestWorldJson("GetSimTime", json::object(), &result));
-  if (ptime_nanos_out != nullptr) *ptime_nanos_out = result.get<std::int64_t>();
-  return (Status::OK);
+      pimpl_->RequestWorldValue("GetSimTime", json::object(), ptime_nanos_out));
 }
 
 ASC_DECL Status World::Pause(std::string* pstr_state_out) {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
-      "Pause", json{{"do_pause", true}}, &result));
-  if (pstr_state_out != nullptr) *pstr_state_out = result.get<std::string>();
-  return (Status::OK);
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
+      "Pause", json{{"do_pause", true}}, pstr_state_out));
 }
 
 ASC_DECL Status World::Resume(std::string* pstr_state_out) {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
-      "Pause", json{{"do_pause", false}}, &result));
-  if (pstr_state_out != nullptr) *pstr_state_out = result.get<std::string>();
-  return (Status::OK);
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
+      "Pause", json{{"do_pause", false}}, pstr_state_out));
 }
 
 ASC_DECL Status World::IsPaused(bool* pf_is_paused_out) const {
@@ -249,48 +259,36 @@ ASC_DECL Status World::IsPaused(bool* pf_is_paused_out) const {
 ASC_DECL Status World::ContinueForSimTime(std::int64_t delta_time_nanos,
                                           bool wait_until_complete,
                                           std::int64_t* ptime_nanos_out) {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
       "ContinueForSimTime",
       json{{"delta_time", delta_time_nanos},
            {"wait_until_complete", wait_until_complete}},
-      &result));
-  if (ptime_nanos_out != nullptr) *ptime_nanos_out = result.get<std::int64_t>();
-  return (Status::OK);
+      ptime_nanos_out));
 }
 
 ASC_DECL Status World::ContinueUntilSimTime(std::int64_t target_time_nanos,
                                             bool wait_until_complete,
                                             std::int64_t* ptime_nanos_out) {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
       "ContinueUntilSimTime",
       json{{"target_time", target_time_nanos},
            {"wait_until_complete", wait_until_complete}},
-      &result));
-  if (ptime_nanos_out != nullptr) *ptime_nanos_out = result.get<std::int64_t>();
-  return (Status::OK);
+      ptime_nanos_out));
 }
 
 ASC_DECL Status World::ContinueForNSteps(int n_steps, bool wait_until_complete,
                                          std::int64_t* ptime_nanos_out) {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
       "ContinueForNSteps",
       json{{"n_steps", n_steps}, {"wait_until_complete", wait_until_complete}},
-      &result));
-  if (ptime_nanos_out != nullptr) *ptime_nanos_out = result.get<std::int64_t>();
-  return (Status::OK);
+      ptime_nanos_out));
 }
 
 ASC_DECL Status World::ContinueForSingleStep(bool wait_until_complete,
                                              std::int64_t* ptime_nanos_out) {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
       "ContinueForSingleStep",
-      json{{"wait_until_complete", wait_until_complete}}, &result));
-  if (ptime_nanos_out != nullptr) *ptime_nanos_out = result.get<std::int64_t>();
-  return (Status::OK);
+      json{{"wait_until_complete", wait_until_complete}}, ptime_nanos_out));
 }
 
 ASC_DECL Status World::SetSunlightIntensity(float intensity,
@@ -300,11 +298,8 @@ ASC_DECL Status World::SetSunlightIntensity(float intensity,
 }
 
 ASC_DECL Status World::GetSunlightIntensity(float* pintensity_out) const {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson("GetSunLightIntensity",
-                                               json::object(), &result));
-  if (pintensity_out != nullptr) *pintensity_out = result.get<float>();
-  return (Status::OK);
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue("GetSunLightIntensity",
+                                               json::object(), pintensity_out));
 }
 
 ASC_DECL Status World::SetCloudShadowStrength(float strength,
@@ -314,11 +309,8 @@ ASC_DECL Status World::SetCloudShadowStrength(float strength,
 }
 
 ASC_DECL Status World::GetCloudShadowStrength(float* pstrength_out) const {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson("GetCloudShadowStrength",
-                                               json::object(), &result));
-  if (pstrength_out != nullptr) *pstrength_out = result.get<float>();
-  return (Status::OK);
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue("GetCloudShadowStrength",
+                                               json::object(), pstrength_out));
 }
 
 ASC_DECL Status World::SetWindVelocity(float v_x, float v_y, float v_z,
@@ -329,47 +321,25 @@ ASC_DECL Status World::SetWindVelocity(float v_x, float v_y, float v_z,
 }
 
 ASC_DECL Status World::GetWindVelocity(Vector3* pwind_velocity_out) const {
-  json result;
   RETURN_CATCH_STATUS(
-      pimpl_->RequestWorldJson("GetWindVelocity", json::object(), &result));
-  if (pwind_velocity_out != nullptr && result.is_array() && result.size() >= 3) {
-    pwind_velocity_out->x = result[0].get<float>();
-    pwind_velocity_out->y = result[1].get<float>();
-    pwind_velocity_out->z = result[2].get<float>();
-  }
-  return (Status::OK);
+      pimpl_->RequestWorldValue("GetWindVelocity", json::object(), pwind_velocity_out));
 }
 
 ASC_DECL Status World::ListActors(VecStr* pvecstr_actor_names_out) const {
-  json result;
   RETURN_CATCH_STATUS(
-      pimpl_->RequestWorldJson("ListActors", json::object(), &result));
-  if (pvecstr_actor_names_out != nullptr) {
-    *pvecstr_actor_names_out = result.get<VecStr>();
-  }
-  return (Status::OK);
+      pimpl_->RequestWorldValue("ListActors", json::object(), pvecstr_actor_names_out));
 }
 
 ASC_DECL Status World::ListObjects(const std::string& name_regex,
                                    VecStr* pvecstr_object_names_out) const {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
-      "ListObjects", json{{"name", name_regex}}, &result));
-  if (pvecstr_object_names_out != nullptr) {
-    *pvecstr_object_names_out = result.get<VecStr>();
-  }
-  return (Status::OK);
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
+      "ListObjects", json{{"name", name_regex}}, pvecstr_object_names_out));
 }
 
 ASC_DECL Status World::ListAssets(const std::string& name_regex,
                                   VecStr* pvecstr_asset_names_out) const {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
-      "ListAssets", json{{"name", name_regex}}, &result));
-  if (pvecstr_asset_names_out != nullptr) {
-    *pvecstr_asset_names_out = result.get<VecStr>();
-  }
-  return (Status::OK);
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
+      "ListAssets", json{{"name", name_regex}}, pvecstr_asset_names_out));
 }
 
 ASC_DECL Status World::GetObjectPose(const std::string& object_name,
@@ -395,11 +365,8 @@ ASC_DECL Status World::SetObjectPose(const std::string& object_name,
 
 ASC_DECL Status World::GetObjectScale(
     const std::string& object_name, std::vector<float>* pvec_scale_out) const {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
-      "GetObjectScale", json{{"object_name", object_name}}, &result));
-  if (pvec_scale_out != nullptr) *pvec_scale_out = result.get<std::vector<float>>();
-  return (Status::OK);
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
+      "GetObjectScale", json{{"object_name", object_name}}, pvec_scale_out));
 }
 
 ASC_DECL Status World::SetObjectScale(const std::string& object_name,
@@ -416,17 +383,14 @@ ASC_DECL Status World::SpawnObject(const std::string& object_name,
                                    const std::vector<float>& scale,
                                    bool enable_physics,
                                    std::string* pstr_spawned_name_out) {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
       "SpawnObject",
       json{{"object_name", object_name},
            {"asset_path", asset_path},
            {"pose", json_pose},
            {"scale", scale},
            {"enable_physics", enable_physics}},
-      &result));
-  if (pstr_spawned_name_out != nullptr) *pstr_spawned_name_out = result.get<std::string>();
-  return (Status::OK);
+      pstr_spawned_name_out));
 }
 
 ASC_DECL Status World::SpawnObjectFromFile(
@@ -434,19 +398,16 @@ ASC_DECL Status World::SpawnObjectFromFile(
     const VecB& asset_bytes, bool is_binary, const json& json_pose,
     const std::vector<float>& scale, bool enable_physics,
     std::string* pstr_spawned_name_out) {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
       "spawnObjectFromFile",
       json{{"object_name", object_name},
            {"file_format", file_format},
-           {"byte_array", asset_bytes},
+           {"byte_array", json::binary(asset_bytes)},
            {"is_binary", is_binary},
            {"pose", json_pose},
            {"scale", scale},
            {"enable_physics", enable_physics}},
-      &result));
-  if (pstr_spawned_name_out != nullptr) *pstr_spawned_name_out = result.get<std::string>();
-  return (Status::OK);
+      pstr_spawned_name_out));
 }
 
 ASC_DECL Status World::SpawnObjectAtGeo(
@@ -454,8 +415,7 @@ ASC_DECL Status World::SpawnObjectAtGeo(
     float latitude, float longitude, float altitude,
     const std::vector<float>& rotation, const std::vector<float>& scale,
     bool enable_physics, std::string* pstr_spawned_name_out) {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
       "spawnObjectAtGeo",
       json{{"object_name", object_name},
            {"asset_path", asset_path},
@@ -465,9 +425,7 @@ ASC_DECL Status World::SpawnObjectAtGeo(
            {"rotation", rotation},
            {"scale", scale},
            {"enable_physics", enable_physics}},
-      &result));
-  if (pstr_spawned_name_out != nullptr) *pstr_spawned_name_out = result.get<std::string>();
-  return (Status::OK);
+      pstr_spawned_name_out));
 }
 
 ASC_DECL Status World::SpawnObjectFromFileAtGeo(
@@ -476,12 +434,11 @@ ASC_DECL Status World::SpawnObjectFromFileAtGeo(
     float altitude, const std::vector<float>& rotation,
     const std::vector<float>& scale, bool enable_physics,
     std::string* pstr_spawned_name_out) {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
       "spawnObjectFromFileAtGeo",
       json{{"object_name", object_name},
            {"file_format", file_format},
-           {"byte_array", asset_bytes},
+           {"byte_array", json::binary(asset_bytes)},
            {"is_binary", is_binary},
            {"latitude", latitude},
            {"longitude", longitude},
@@ -489,9 +446,7 @@ ASC_DECL Status World::SpawnObjectFromFileAtGeo(
            {"rotation", rotation},
            {"scale", scale},
            {"enable_physics", enable_physics}},
-      &result));
-  if (pstr_spawned_name_out != nullptr) *pstr_spawned_name_out = result.get<std::string>();
-  return (Status::OK);
+      pstr_spawned_name_out));
 }
 
 ASC_DECL Status World::DestroyObject(const std::string& object_name,
@@ -649,13 +604,10 @@ ASC_DECL Status World::SetSegmentationIDByName(
 ASC_DECL Status World::GetSegmentationIDByName(
     const std::string& mesh_name, bool use_owner_name,
     int* psegmentation_id_out) const {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
       "GetSegmentationIDByName",
       json{{"mesh_name", mesh_name}, {"use_owner_name", use_owner_name}},
-      &result));
-  if (psegmentation_id_out != nullptr) *psegmentation_id_out = result.get<int>();
-  return (Status::OK);
+      psegmentation_id_out));
 }
 
 ASC_DECL Status World::GetSegmentationIDMap(
@@ -802,11 +754,8 @@ ASC_DECL Status World::ImportGeoTrajectory(
 
 ASC_DECL Status World::GetSurfaceElevationAtPoint(float x, float y,
                                                   float* pelevation_out) const {
-  json result;
-  RETURN_CATCH_STATUS(pimpl_->RequestWorldJson(
-      "GetSurfaceElevationAtPoint", json{{"x", x}, {"y", y}}, &result));
-  if (pelevation_out != nullptr) *pelevation_out = result.get<float>();
-  return (Status::OK);
+  RETURN_CATCH_STATUS(pimpl_->RequestWorldValue(
+      "GetSurfaceElevationAtPoint", json{{"x", x}, {"y", y}}, pelevation_out));
 }
 
 World::Impl::Impl(void) noexcept
@@ -1567,10 +1516,14 @@ Status World::Impl::LoadObjectsViaFileFromConfig(
 
         if (vec_float.size() < 3) vec_float.resize(3);
 
-        json_pose["translation"] =
-            mp::Vector3(vec_float[0], vec_float[1], vec_float[2]);
-        json_pose["rotation"] = rpy_quat;
         json_pose["frame_id"] = "DEFAULT_ID";
+        json_pose["translation"]["x"] = vec_float[0];
+        json_pose["translation"]["y"] = vec_float[1];
+        json_pose["translation"]["z"] = vec_float[2];
+        json_pose["rotation"]["w"] = rpy_quat[0];
+        json_pose["rotation"]["x"] = rpy_quat[1];
+        json_pose["rotation"]["y"] = rpy_quat[2];
+        json_pose["rotation"]["z"] = rpy_quat[3];
 
         SpawnObjectFromFile(name, format, vecb_asset, fis_binary, json_pose,
                             scale, fphysics_is_enabled);
@@ -1619,12 +1572,14 @@ Status World::Impl::LoadPackagedObjectsFromConfig(
 
         if (vec_float.size() < 3) vec_float.resize(3);
 
-        json_pose = {
-            {"translation",
-             mp::Vector3(vec_float[0], vec_float[1], vec_float[2])},
-            {"rotation", rpy_quat},
-            {"frame_id", "DEFAULT_ID"},
-        };
+        json_pose["frame_id"] = "DEFAULT_ID";
+        json_pose["translation"]["x"] = vec_float[0];
+        json_pose["translation"]["y"] = vec_float[1];
+        json_pose["translation"]["z"] = vec_float[2];
+        json_pose["rotation"]["w"] = rpy_quat[0];
+        json_pose["rotation"]["x"] = rpy_quat[1];
+        json_pose["rotation"]["y"] = rpy_quat[2];
+        json_pose["rotation"]["z"] = rpy_quat[3];
 
         SpawnObject(str_name, str_asset_path, json_pose, scale,
                     fphysics_is_enabled);
@@ -1970,7 +1925,7 @@ Status World::Impl::SpawnObjectFromFile(const std::string& str_name,
   json json_params = {
       {"object_name", str_name},
       {"file_format", str_file_format},
-      {"binary_array", vecb_asset},
+      {"byte_array", json::binary(vecb_asset)},
       {"is_binary", fis_binary},
       {"pose", json_pose},
       {"scale", vec_float_scale},
@@ -1978,7 +1933,7 @@ Status World::Impl::SpawnObjectFromFile(const std::string& str_name,
   };
   Message message_response;
 
-  if ((status = pclient_->Request(str_parent_topic_ + "/SpawnObjectFromFile",
+  if ((status = pclient_->Request(str_parent_topic_ + "/spawnObjectFromFile",
                                   json_params, &message_response)) ==
       Status::OK) {
     ResponseMessage response_message;
@@ -1998,7 +1953,7 @@ Status World::Impl::SpawnObjectFromFileAtGeo(
   Status status;
   json json_params = {
       {"object_name", str_name},    {"file_format", str_file_format},
-      {"binary_array", vecb_asset}, {"is_binary", fis_binary},
+      {"byte_array", json::binary(vecb_asset)}, {"is_binary", fis_binary},
       {"latitude", latitude},       {"longitude", longitude},
       {"altitude", altitude},       {"rotation", rotation},
       {"scale", vec_float_scale},   {"enable_physics", fenable_physics},

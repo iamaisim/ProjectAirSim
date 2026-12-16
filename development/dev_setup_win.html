@@ -191,17 +191,15 @@
 <li><p><code class="docutils literal notranslate"><span class="pre">.NET</span> <span class="pre">Core</span> <span class="pre">SDK</span></code> individual component</p></li>
 </ul>
 </li>
-<li><p>Install the <strong><a class="reference external" href="https://www.unrealengine.com/en-US/">Epic Games Launcher</a></strong> and install Unreal Engine, either 5.2 or 5.7 binary (requires Epic account log-in). While selecting the engine version to install, there is also an <code class="docutils literal notranslate"><span class="pre">Options</span></code> section where you can enable downloading <code class="docutils literal notranslate"><span class="pre">Editor</span> <span class="pre">symbols</span> <span class="pre">for</span> <span class="pre">debugging</span></code> (~30 GB) if desired. <strong>Note</strong>: Installing the engine can take a long time <strong>(~1 hour)</strong>.</p></li>
+<li><p>Install the <strong><a class="reference external" href="https://www.unrealengine.com/en-US/">Epic Games Launcher</a></strong> and sign in with your Epic account. Install Unreal Engine <strong>5.2 (Project AirSim LTS)</strong>, 5.7, or 5.8. While selecting the engine version to install, there is also an <code class="docutils literal notranslate"><span class="pre">Options</span></code> section where you can enable downloading <code class="docutils literal notranslate"><span class="pre">Editor</span> <span class="pre">symbols</span> <span class="pre">for</span> <span class="pre">debugging</span></code> (~30 GB) if desired. <strong>Note</strong>: Installing the engine can take a long time <strong>(~1 hour)</strong>.</p></li>
 <li><p>Set a Windows environment variable for <code class="docutils literal notranslate"><span class="pre">UE_ROOT</span></code> to the installed folder, either through the Control Panel section <code class="docutils literal notranslate"><span class="pre">Edit</span> <span class="pre">environment</span> <span class="pre">variables</span> <span class="pre">for</span> <span class="pre">your</span> <span class="pre">account</span></code>, or by using the command line:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">setx</span> <span class="n">UE_ROOT</span> <span class="s2">"C:\Program Files\Epic Games\UE_5.x"</span>
 
 <span class="o">&lt;</span><span class="n">restart</span> <span class="n">the</span> <span class="n">command</span> <span class="n">prompt</span> <span class="n">to</span> <span class="n">refresh</span> <span class="n">environment</span> <span class="n">variables</span><span class="o">&gt;</span>
 </pre></div>
 </div>
+<p>Replace <code class="docutils literal notranslate"><span class="pre">UE_5.x</span></code> with the installed engine folder name, such as <code class="docutils literal notranslate"><span class="pre">UE_5.2</span></code>.</p>
 </li>
-</ol>
-<p><strong>Note</strong>: set the Unreal Engine vesion installed (5.2 or 5.7)</p>
-<ol class="arabic" start="4">
 <li><p>Unreal Engine on Windows defaults to using DirectX 11 for rendering, so you may need to install the latest GPU driver and DirectX updates. However, if you want to use Vulkan for rendering instead, you may need to install the <strong><a class="reference external" href="https://www.lunarg.com/vulkan-sdk/">Vulkan SDK</a></strong>.</p></li>
 <li><p>Install <strong><a class="reference external" href="https://gitforwindows.org/">Git for Windows</a></strong> (including Git Credential Manager).</p></li>
 <li><p>Clone the Project AirSim repo (HTTPS authentication is recommended for using Git Credential Manager):</p>
@@ -210,8 +208,8 @@
 <li><p>Do the <strong><a class="reference internal" href="../client_setup.html#setting-up-the-client-on-windows"><span class="std std-ref">Project AirSim Client Setup</span></a></strong>.</p></li>
 <li><p>(Optional) Unreal Engine 5.2.x requires a specific MSVC compiler version and
 will fail with newer versions. Create a configuration file to force Unreal’s
-Build Tool to use compiler version <code class="docutils literal notranslate"><span class="pre">14.37</span></code>. Unreal Engine 5.7.x requires
-compiler version <code class="docutils literal notranslate"><span class="pre">14.44</span></code>.</p>
+Build Tool to use compiler version <code class="docutils literal notranslate"><span class="pre">14.37</span></code>. For UE 5.7 and 5.8, <code class="docutils literal notranslate"><span class="pre">build.cmd</span></code> selects
+MSVC <code class="docutils literal notranslate"><span class="pre">14.44</span></code>.</p>
 <p>File Path: <code class="docutils literal notranslate"><span class="pre">%APPDATA%\Unreal</span> <span class="pre">Engine\UnrealBuildTool\BuildConfiguration.xml</span></code></p>
 <p>Content:</p>
 <div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span class="cp">&lt;?xml version="1.0" encoding="utf-8"?&gt;</span>

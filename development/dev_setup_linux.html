@@ -176,7 +176,7 @@
 <li><p><strong>Vulkan utilities</strong> – tools like <code class="docutils literal notranslate"><span class="pre">vulkaninfo</span></code> to verify graphics support</p></li>
 </ul>
 <p><strong>Note:</strong><br />
-Unreal Engine 5.2 and 5.7 provide their own complete, version-specific Linux toolchains, including <strong>Clang</strong>, <strong>libc++</strong>, <strong>lld</strong>, and related LLVM tools.
+Unreal Engine 5.2, 5.7, and 5.8 provide their own complete, version-specific Linux toolchains, including <strong>Clang</strong>, <strong>libc++</strong>, <strong>lld</strong>, and related LLVM tools.
 Project AirSim builds <strong>must use the Unreal-provided toolchain</strong>, and therefore <strong>do not require installing Clang or libc++ from the system package manager</strong>.</p>
 </li>
 <li><p>Install <strong><a class="reference external" href="https://code.visualstudio.com/">VS Code</a></strong> and the following extensions:</p>
@@ -209,7 +209,7 @@ Project AirSim builds <strong>must use the Unreal-provided toolchain</strong>, a
 <li><p>Install Unreal Engine</p>
 <ul>
 <li><p>Get UE source from <strong><a class="reference external" href="https://github.com/EpicGames/UnrealEngine">Unreal Engine’s private GitHub repo</a></strong> (requires <strong><a class="reference external" href="https://docs.unrealengine.com/en-US/GettingStarted/DownloadingUnrealEngine/index.html">registering with Epic</a></strong>)</p></li>
-<li><p>Choose either branch 5.2 or 5.7</p></li>
+<li><p>Choose branch <strong>5.2 (Project AirSim LTS)</strong>, 5.7, or 5.8.</p></li>
 <li><p>You can run the engine as built from source following <strong><a class="reference external" href="https://github.com/EpicGames/UnrealEngine/blob/release/Engine/Build/BatchFiles/Linux/README.md">Unreal’s Linux native build process</a></strong>, but to prevent the engine from recompiling itself during Project AirSim development, <strong>it is recommended to make an <a class="reference external" href="https://docs.unrealengine.com/en-US/Programming/Deployment/UsinganInstalledBuild/index.html">installed build</a> of the engine instead</strong>. To make an installed build, run these steps:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">cd</span> <span class="o">&lt;</span><span class="n">UE</span> <span class="n">source</span> <span class="n">path</span><span class="o">&gt;</span>
 

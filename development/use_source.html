@@ -207,6 +207,8 @@
 Ubuntu 22.04. The Linux setup script recognizes some additional Ubuntu releases,
 but that installation logic is not a supported-platform guarantee. See
 <strong><a class="reference internal" href="../system_specs.html"><span class="std std-doc">System Specifications</span></a></strong> for more details.</p>
+<p>Project AirSim provides long-term support (LTS) for <strong>Unreal Engine 5.2</strong>.
+UE 5.7 and 5.8 are also supported on Windows and Linux.</p>
 <p>For details on getting your dev environment set up, choose your platform:</p>
 <ul class="simple">
 <li><p><strong><a class="reference internal" href="dev_setup_win.html"><span class="std std-doc">Developer Initial Setup for Windows</span></a></strong></p></li>
@@ -237,13 +239,13 @@ macOS guide for the supported Mac build targets and their current limits.</p>
 <code class="docutils literal notranslate"><span class="pre">build.cmd</span></code> detects the Unreal version from <code class="docutils literal notranslate"><span class="pre">UE_ROOT</span></code> and selects these installed
 MSVC toolset prefixes:</p>
 <ul class="simple">
-<li><p>UE 5.2: MSVC 14.37</p></li>
-<li><p>UE 5.7: MSVC 14.44</p></li>
+<li><p>UE 5.2 (LTS): MSVC 14.37</p></li>
+<li><p>UE 5.7 and 5.8: MSVC 14.44</p></li>
 </ul>
 <p>The script searches standard Visual Studio 2022 Community, Professional,
 Enterprise, and Build Tools locations and chooses the first matching installed
 toolset. There is no need to select the compiler manually when <code class="docutils literal notranslate"><span class="pre">UE_ROOT</span></code> points
-to UE 5.2 or 5.7.</p>
+to a supported Unreal Engine installation.</p>
 <p>On Linux, run the <code class="docutils literal notranslate"><span class="pre">build.sh</span></code> shell script.</p>
 <p><code class="docutils literal notranslate"><span class="pre">build{.cmd|.sh}</span> <span class="pre">{target</span> <span class="pre">from</span> <span class="pre">below}</span></code></p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nb">all</span> <span class="o">=</span> <span class="n">Clean</span> <span class="o">+</span> <span class="n">Build</span> <span class="o">+</span> <span class="n">Test</span> <span class="o">+</span> <span class="n">Package</span> <span class="n">everything</span>

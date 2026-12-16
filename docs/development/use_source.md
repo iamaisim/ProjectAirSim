@@ -44,6 +44,9 @@ Ubuntu 22.04. The Linux setup script recognizes some additional Ubuntu releases,
 but that installation logic is not a supported-platform guarantee. See
 **[System Specifications](../system_specs.md)** for more details.
 
+Project AirSim provides long-term support (LTS) for **Unreal Engine 5.2**.
+UE 5.7 and 5.8 are also supported on Windows and Linux.
+
 For details on getting your dev environment set up, choose your platform:
 - **[Developer Initial Setup for Windows](dev_setup_win.md)**
 - **[Developer Initial Setup for Linux](dev_setup_linux.md)**
@@ -76,13 +79,13 @@ Unreal Engine 5.x requires a compatible MSVC toolset. The repository's
 `build.cmd` detects the Unreal version from `UE_ROOT` and selects these installed
 MSVC toolset prefixes:
 
-- UE 5.2: MSVC 14.37
-- UE 5.7: MSVC 14.44
+- UE 5.2 (LTS): MSVC 14.37
+- UE 5.7 and 5.8: MSVC 14.44
 
 The script searches standard Visual Studio 2022 Community, Professional,
 Enterprise, and Build Tools locations and chooses the first matching installed
 toolset. There is no need to select the compiler manually when `UE_ROOT` points
-to UE 5.2 or 5.7.
+to a supported Unreal Engine installation.
 
 On Linux, run the `build.sh` shell script.
 

@@ -809,6 +809,7 @@ elseif(UNIX)
                 <SOURCE_DIR>/Configure linux-x86_64
                     --${OPENSSL_BUILD_TYPE}
                     --prefix=${CMAKE_BINARY_DIR}/_deps/openssl-install
+                    --libdir=lib64
                     no-tests no-shared no-module
             )
             set(OPENSSL_BUILD_COMMAND make build_libs)
@@ -822,10 +823,15 @@ elseif(UNIX)
             <SOURCE_DIR>/Configure
                 --${OPENSSL_BUILD_TYPE}
                 --prefix=${CMAKE_BINARY_DIR}/_deps/openssl-install
+                --libdir=lib64
                 no-tests no-shared no-module
         )
+        set(OPENSSL_BUILD_COMMAND make build_libs)
+        set(OPENSSL_INSTALL_COMMAND make install_dev)
     endif()
 
+    # --libdir=lib64 in the Configure commands above keeps this path right on every architecture; OpenSSL's own
+    # default is lib64 on x86_64 but lib on aarch64.
     set(OPENSSL_LIB_DIR ${CMAKE_BINARY_DIR}/_deps/openssl-install/lib64)
     set(OPENSSL_CRYPTO_LIBRARY ${OPENSSL_LIB_DIR}/libcrypto.a)
     set(OPENSSL_SSL_LIBRARY ${OPENSSL_LIB_DIR}/libssl.a)
@@ -863,8 +869,16 @@ if(APPLE)
     set(onnx_url https://github.com/microsoft/onnxruntime/releases/download/v1.12.1/onnxruntime-osx-universal2-1.12.1.tgz)
     set(onnx_hash SHA256=3dbea8861d40eb8bf0d0549c7d149cda26447e4cfee7e3f475918b15bbc446d4)
 elseif(UNIX)
-    set(onnx_url https://github.com/microsoft/onnxruntime/releases/download/v1.12.1/onnxruntime-linux-x64-gpu-1.12.1.tgz)
-    set(onnx_hash MD5=27adfa51648d2713608f35c3c6957a4f)
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+        # Microsoft publishes the GPU package for x86_64 only. aarch64 gets the CPU package, which has no CUDA or
+        # TensorRT provider; camera.cpp falls back to the CPU provider when USE_CUDA is not defined.
+        set(onnx_url https://github.com/microsoft/onnxruntime/releases/download/v1.12.1/onnxruntime-linux-aarch64-1.12.1.tgz)
+        set(onnx_hash SHA256=638e2ec3122a8deac4808670be51e607c5aaacbb662d54ede77bffa0a239d300)
+        set(ONNX_CPU_ONLY ON)
+    else()
+        set(onnx_url https://github.com/microsoft/onnxruntime/releases/download/v1.12.1/onnxruntime-linux-x64-gpu-1.12.1.tgz)
+        set(onnx_hash MD5=27adfa51648d2713608f35c3c6957a4f)
+    endif()
 
     message("Setting up [zlib] dependency as an external project for ONNX Runtime...")
     set(ZLIB_TOOLCHAIN_CMAKE_ARGS "")
@@ -967,7 +981,7 @@ if(NOT onnxruntime_POPULATED)
         )
     endif()
 
-    if(NOT APPLE)
+    if(NOT APPLE AND NOT ONNX_CPU_ONLY)
         add_definitions(-DUSE_CUDA)
         add_definitions(-DUSE_TENSORRT)
     endif()
@@ -1012,6 +1026,30 @@ elseif(UNIX)
     endif()
     if(NOT EXISTS "${ONNXRUNTIME_LIBRARY}")
         message(FATAL_ERROR "ONNX Runtime shared library not found under ${ONNX_LIB_DIR}")
+    endif()
+
+    # Fail at configure time, not at link time, when the package does not match the target CPU (for example a
+    # _deps directory copied from another architecture). ELF e_machine is the 16-bit value at byte offset 18.
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+        set(ONNX_EXPECTED_ELF_MACHINE "b700")
+    elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+        set(ONNX_EXPECTED_ELF_MACHINE "3e00")
+    else()
+        set(ONNX_EXPECTED_ELF_MACHINE "")
+    endif()
+    if(NOT ONNX_EXPECTED_ELF_MACHINE STREQUAL "")
+        if(NOT EXISTS "${ONNXRUNTIME_LIBRARY}")
+            message(FATAL_ERROR "ONNX Runtime library not found: ${ONNXRUNTIME_LIBRARY}")
+        endif()
+        file(READ "${ONNXRUNTIME_LIBRARY}" ONNX_ELF_HEADER HEX LIMIT 20)
+        string(SUBSTRING "${ONNX_ELF_HEADER}" 36 4 ONNX_ELF_MACHINE)
+        if(NOT ONNX_ELF_MACHINE STREQUAL ONNX_EXPECTED_ELF_MACHINE)
+            message(FATAL_ERROR
+                "ONNX Runtime library ${ONNXRUNTIME_LIBRARY} has ELF machine 0x${ONNX_ELF_MACHINE}, but this build "
+                "targets ${CMAKE_SYSTEM_PROCESSOR} (expected 0x${ONNX_EXPECTED_ELF_MACHINE}). Remove "
+                "${CMAKE_BINARY_DIR}/_deps/onnxruntime-* and configure again."
+            )
+        endif()
     endif()
     if(PROJECTAIRSIM_USE_UE_TOOLCHAIN)
         function(projectairsim_resolve_ue_runtime_library OUTPUT_VARIABLE LIBRARY_NAME)

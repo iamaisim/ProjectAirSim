@@ -29,7 +29,7 @@ cases, and contributions, help us prioritize what comes next.
 | Item | Type | Status | Notes |
 |---|---|---|---|
 | [#231 Optional Docker dev environment for SimLibs + Unreal Engine 5.2](https://github.com/iamaisim/ProjectAirSim/pull/231) | PR | In review | Labels: `docker`. |
-| [#265 Unreal Engine 5.9 support](https://github.com/iamaisim/ProjectAirSim/issues/265) | Issue | Open | Build and run Project AirSim for Unreal on Unreal Engine 5.9, released on December 10, 2026 ([announcement](https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available)), alongside the currently supported 5.2, 5.7 and 5.8: update `build.cmd` and the toolchain selection, CI, the plugin and sample projects, and the setup docs. Community testing reports and contributions are welcome. Labels: `help wanted`, `unreal-engine`. |
+| [#265 Unreal Engine 5.9 support](https://github.com/iamaisim/ProjectAirSim/issues/265) | Issue | Open | Build and run Project AirSim for Unreal on Unreal Engine 5.9, released on December 10, 2026 ([announcement](https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available)), alongside the currently supported 5.2 (Project AirSim LTS), 5.7 and 5.8: update `build.cmd` and the toolchain selection, CI, the plugin and sample projects, and the setup docs. Community testing reports and contributions are welcome. Labels: `help wanted`, `unreal-engine`. |
 
 ## 2. Physics and flight dynamics
 

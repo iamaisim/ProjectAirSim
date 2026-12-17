@@ -494,14 +494,24 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsNoCollision(
   // configured JSBSim dt as the maximum integration substep. The previous
   // residual-time accumulator published an unchanged state whenever the PAS
   // tick was shorter than jsbsim_dt_sec_, followed by a full-step jump.
-  constexpr double kTimeEpsilonSec = 1e-12;
-  double remaining_time_sec = dt_sec;
-  while (remaining_time_sec > kTimeEpsilonSec) {
-    const double integration_step_sec =
-        std::min(remaining_time_sec, fp_body->jsbsim_dt_sec_);
-    fp_body->model_->Setdt(integration_step_sec);
-    fp_body->model_->Run();
-    remaining_time_sec -= integration_step_sec;
+  //
+  // The tick is split into equal substeps instead of full steps plus a
+  // remainder. dt_sec is a 32-bit float, so a tick that is meant to equal the
+  // JSBSim step can be slightly longer than it (0.004 s arrives as
+  // 0.00400000019 s). Taking the remainder as a step of its own made JSBSim
+  // run a second step of about 0.2 ns after every tick. JSBSim's ground
+  // friction solver does not hold through such a step, and a vehicle standing
+  // on the ground slowly turned and slid.
+  constexpr double kSubstepCountTolerance = 1e-6;
+  const double tick_sec = dt_sec;
+  if (tick_sec > 0.0) {
+    const int substeps = std::max(
+        1, static_cast<int>(std::ceil(tick_sec / fp_body->jsbsim_dt_sec_ -
+                                      kSubstepCountTolerance)));
+    fp_body->model_->Setdt(tick_sec / substeps);
+    for (int i = 0; i < substeps; ++i) {
+      fp_body->model_->Run();
+    }
   }
   fp_body->model_->Setdt(fp_body->jsbsim_dt_sec_);
 

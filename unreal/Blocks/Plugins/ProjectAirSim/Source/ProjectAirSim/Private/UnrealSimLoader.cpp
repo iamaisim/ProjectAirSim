@@ -84,10 +84,10 @@ void AUnrealSimLoader::LaunchSimulation(UWorld* World) {
 
   if (ENGINE_MAJOR_VERSION != 5 ||
       (ENGINE_MINOR_VERSION != 2 && ENGINE_MINOR_VERSION != 7 &&
-       ENGINE_MINOR_VERSION != 8)) {
+       ENGINE_MINOR_VERSION != 8 && ENGINE_MINOR_VERSION != 9)) {
     UnrealLogger::Log(
         projectairsim::LogLevel::kWarning,
-        TEXT("Unreal Engine version is unsupported; expected 5.2, 5.7, or 5.8."));
+        TEXT("Unreal Engine version is unsupported; expected 5.2, 5.7, 5.8, or 5.9."));
   }
 
   // Save Unreal world pointer

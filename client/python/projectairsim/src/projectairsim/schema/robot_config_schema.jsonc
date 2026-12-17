@@ -109,7 +109,7 @@
         },
         "type": {
           "type": "string",
-          "enum": [ "simple-flight-api", "simple-drive-api","px4-api", "ardupilot-api", "manual-controller-api", "matlab-controller-api", "jsbsim-api" ]
+          "enum": [ "simple-flight-api", "simple-drive-api","px4-api", "ardupilot-api", "arduplane-api", "manual-controller-api", "matlab-controller-api", "jsbsim-api" ]
         },
         "simple-flight-api-settings": {
           "type": "object",
@@ -140,13 +140,15 @@
             "actuator-order": { "$ref": "#/definitions/actuator-order" }
           }
         },
-        "ardupilot-settings": { "$ref": "#/definitions/ardupilot-settings" }
+        "ardupilot-settings": { "$ref": "#/definitions/ardupilot-settings" },
+        "arduplane-settings": { "$ref": "#/definitions/arduplane-settings" }
       },
       "allOf": [
         { "$ref": "#/definitions/simple-flight-required" }, //make simple-flight-settings required for simple-flight
         { "$ref": "#/definitions/simple-drive-required" }, //make simple-drive-settings required for simple-drive
         { "$ref": "#/definitions/px4-required" }, //make px4-settings required for px4
-        { "$ref": "#/definitions/ardupilot-required" } //make ardupilot-settings required for ardupilot
+        { "$ref": "#/definitions/ardupilot-required" }, //make ardupilot-settings required for ardupilot
+        { "$ref": "#/definitions/arduplane-required" } //make arduplane-settings required for arduplane
       ]
     },
     "actuators": {
@@ -613,6 +615,30 @@
         "actuator-order": { "$ref": "#/definitions/actuator-order" }
       }
     },
+    "arduplane-settings": {
+      "type": "object",
+      "required": [ "actuator-order" ],
+      "properties": {
+        "local-host-ip": { "type": "string" },
+        "local-host-udp-port": { "type": "integer" },
+        "lock-step": { "type": "boolean" },
+        "lock-step-timeout-ms": { "type": "integer" },
+        "actuator-order": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [ "id" ],
+            "properties": {
+              "id": { "type": "string" },
+              "channel": { "type": "integer", "minimum": 1, "maximum": 32 },
+              "type": { "type": "string", "enum": [ "surface", "throttle" ] },
+              "scale": { "type": "number" },
+              "trim-pwm": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
     "px4-params": {
       "type": "object",
       "required": [ "NAV_RCL_ACT", "NAV_DLL_ACT", "COM_OBL_RC_ACT", "LPE_LAT", "LPE_LON" ],
@@ -746,6 +772,18 @@
       "anyOf": [
         { "not": { "$ref": "#/definitions/is-ardupilot" } },
         { "required": [ "ardupilot-settings" ] }
+      ]
+    },
+    "is-arduplane": {
+      "properties": {
+        "type": { "enum": [ "arduplane-api" ] }
+      },
+      "required": [ "type" ]
+    },
+    "arduplane-required": { //make arduplane-settings required for arduplane
+      "anyOf": [
+        { "not": { "$ref": "#/definitions/is-arduplane" } },
+        { "required": [ "arduplane-settings" ] }
       ]
     },
     "capture-settings": {

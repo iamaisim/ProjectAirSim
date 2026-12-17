@@ -1,0 +1,19 @@
+# ArduPlane parameters for the Rascal 110 example (Project AirSim, JSBSim physics).
+# Load after ArduPilot's Tools/autotest/models/plane.parm.
+
+# No pilot transmitter in the simulation
+THR_FAILSAFE 0
+FS_SHORT_ACTN 3
+FS_LONG_ACTN 0
+
+# Runway take-off in TAKEOFF or AUTO mode: full throttle as soon as the aircraft is armed
+TKOFF_THR_MINACC 0
+TKOFF_THR_MINSPD 0
+TKOFF_THR_DELAY 0
+TKOFF_ROTATE_SPD 12
+TKOFF_ALT 60
+TKOFF_DIST 300
+
+# Airspeed comes from the simulator
+ARSPD_TYPE 100
+ARSPD_USE 1

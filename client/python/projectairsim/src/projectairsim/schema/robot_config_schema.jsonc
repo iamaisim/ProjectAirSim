@@ -44,6 +44,11 @@
       "exclusiveMinimum": true,
       "default": 0.008333333333333333
     },
+    "jsbsim-turbulence": {
+      "description": "Add gusts to the scene wind (JSBSim MIL-F-8785C turbulence, scaled by the wind speed). With false the wind is steady.",
+      "type": "boolean",
+      "default": false
+    },
     "jsbsim-ground-mode": {
       "description": "Defines how JSBSim ground height is modeled. 'constant' uses scene home-geo-point.altitude for the whole simulation. 'terrain' samples terrain height.",
       "type": "string",

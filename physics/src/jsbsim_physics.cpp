@@ -26,6 +26,7 @@
 #include "models/FGAuxiliary.h"
 #include "models/FGPropagate.h"
 #include "models/FGAccelerations.h"
+#include "models/atmosphere/FGWinds.h"
 
 
 
@@ -102,6 +103,7 @@ void JSBSimPhysicsBody::InitializeJSBSimPhysicsBody(
   
   model_ = sim_robot_.GetJSBSimModel();
   jsbsim_dt_sec_ = sim_robot_.GetJSBSimDtSec();
+  turbulence_ = sim_robot_.GetJSBSimTurbulence();
   model_->Setdt(jsbsim_dt_sec_);
 
   // get difference betweeen JSBSim's initial geopoint position and home geopoint position
@@ -182,6 +184,38 @@ void JSBSimPhysicsBody::InitializeJSBSim(){
   }
 
   jsbsim_initialized_ = true;
+}
+
+void JSBSimPhysicsBody::ApplyWind() {
+  // The scene wind can change at any time (World.set_wind_velocity), so it is
+  // passed on whenever it differs from what JSBSim was last given.
+  if (!jsbsim_initialized_ || model_ == nullptr ||
+      env_wind_velocity_ == applied_wind_) {
+    return;
+  }
+  auto winds = model_->GetWinds();
+  if (winds == nullptr) {
+    return;
+  }
+  applied_wind_ = env_wind_velocity_;
+  winds->SetWindNED(applied_wind_.x() * MathUtils::meters_to_feets,
+                    applied_wind_.y() * MathUtils::meters_to_feets,
+                    applied_wind_.z() * MathUtils::meters_to_feets);
+
+  if (!turbulence_) {
+    return;  // leave any turbulence set up by the JSBSim model itself alone
+  }
+  // MIL-F-8785C gusts grow with the wind speed measured 20 ft above ground,
+  // so the steady wind speed is used for it: no wind, no gusts.
+  const double wind_speed_fps =
+      applied_wind_.norm() * MathUtils::meters_to_feets;
+  if (wind_speed_fps > 0.0) {
+    winds->SetWindspeed20ft(wind_speed_fps);
+    winds->SetProbabilityOfExceedence(3);  // light to moderate above 2000 ft
+    winds->SetTurbType(JSBSim::FGWinds::ttMilspec);
+  } else {
+    winds->SetTurbType(JSBSim::FGWinds::ttNone);
+  }
 }
 
 void JSBSimPhysicsBody::SetJSBSimAltitudeGrounded(float delta_altitude){
@@ -349,6 +383,7 @@ void JSBSimPhysicsModel::StepPhysicsBody(TimeNano dt_nanos,
     // Step 1 - Update physics body's data from robot's latest data
     fp_body->ReadRobotData();
     fp_body->EnsureJSBSimInitialized();
+    fp_body->ApplyWind();
 
     // Step 2 - Calculate kinematics
     next_kin = CalcNextKinematicsNoCollision(dt_sec, fp_body);

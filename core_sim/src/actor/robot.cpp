@@ -160,6 +160,7 @@ class Robot::Impl : public ActorImpl {
   //used only by JSBSim physics and controller
   std::shared_ptr<::JSBSim::FGFDMExec> GetJSBSimModel() const;
   double GetJSBSimDtSec() const;
+  bool GetJSBSimTurbulence() const;
   const JSBSimGroundSettings& GetJSBSimGroundSettings() const;
   const std::string& GetPhysicsConnectionSettings() const;
   void SetPhysicsConnectionSettings(const std::string& phys_conn_settings);
@@ -222,6 +223,7 @@ class Robot::Impl : public ActorImpl {
   std::string jsbsim_engine_path_;
   std::string jsbsim_systems_path_;
   double jsbsim_dt_sec_ = kDefaultJSBSimDtSec;
+  bool jsbsim_turbulence_ = false;
   std::shared_ptr<::JSBSim::FGFDMExec> model_;
   JSBSimGroundSettings jsbsim_ground_settings_;
   std::string physics_connection_settings_;
@@ -463,6 +465,10 @@ std::shared_ptr<::JSBSim::FGFDMExec> Robot::GetJSBSimModel() const {
 
 double Robot::GetJSBSimDtSec() const {
   return static_cast<Robot::Impl*>(pimpl_.get())->GetJSBSimDtSec();
+}
+
+bool Robot::GetJSBSimTurbulence() const {
+  return static_cast<Robot::Impl*>(pimpl_.get())->GetJSBSimTurbulence();
 }
 
 const JSBSimGroundSettings& Robot::GetJSBSimGroundSettings() const {
@@ -1231,6 +1237,8 @@ std::shared_ptr<::JSBSim::FGFDMExec> Robot::Impl::GetJSBSimModel() const {
 
 double Robot::Impl::GetJSBSimDtSec() const { return jsbsim_dt_sec_; }
 
+bool Robot::Impl::GetJSBSimTurbulence() const { return jsbsim_turbulence_; }
+
 const JSBSimGroundSettings& Robot::Impl::GetJSBSimGroundSettings() const {
   return jsbsim_ground_settings_;
 }
@@ -1794,6 +1802,8 @@ void Robot::Loader::LoadPhysicsType(const json& json) {
       throw Error("Invalid value:" + std::to_string(impl_.jsbsim_dt_sec_) +
                   " for " + Constant::Config::jsbsim_dt);
     }
+    impl_.jsbsim_turbulence_ = JsonUtils::GetBoolean(
+        json, Constant::Config::jsbsim_turbulence, false);
 
     const auto jsbsim_ground_mode = JsonUtils::GetIdentifier(
         json, Constant::Config::jsbsim_ground_mode,

@@ -299,6 +299,7 @@ class MavLinkApi : public VTOLFWApiBase {
                   float velocity_xy, float cog, float eph, float epv,
                   int fix_type, unsigned int satellites_visible);
   void SendSystemTime(void);
+  void SendSimTimeHeartbeat(void);
 
   // Helpers
   void CheckValidVehicle();
@@ -439,6 +440,15 @@ class MavLinkApi : public VTOLFWApiBase {
   uint64_t hil_gps_period_us_ = 0;
   uint64_t last_hil_sensor_time_ = 0;
   uint64_t last_sys_time_ = 0;
+
+  // With lock-step, PX4 measures its datalink and offboard timeouts in sim
+  // time, so the GCS heartbeat is sent from Update() every
+  // kSimTimeHeartbeatPeriodUs of sim time instead of from a wall-clock thread.
+  static constexpr TimeMicro kSimTimeHeartbeatPeriodUs = 1'000'000;
+  bool sim_time_heartbeat_ = false;
+  bool sim_time_heartbeat_sent_ = false;
+  TimeMicro last_heartbeat_sim_us_ = 0;
+  mavlinkcom::MavLinkHeartbeat gcs_heartbeat_;
   uint64_t last_update_time_ = 0;
   TimeMicro sim_time_us_ = 0;
 

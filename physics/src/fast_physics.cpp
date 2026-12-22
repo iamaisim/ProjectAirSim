@@ -68,7 +68,12 @@ void FastPhysicsBody::InitializeFastPhysicsBody() {
     }
   }
 
-  SetMass(root_link.GetInertial().GetMass());  // TODO accumulate link masses?
+  // Every link counts towards the body's mass, matching CalculateInertia()
+  float total_mass = 0.0f;
+  for (const auto& link : links) {
+    total_mass += link.GetInertial().GetMass();
+  }
+  SetMass(total_mass);
 
   auto inertia = CalculateInertia(links);
   SetInertia(inertia);

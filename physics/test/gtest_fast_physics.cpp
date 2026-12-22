@@ -278,6 +278,51 @@ TEST(FastPhysicsBody, CalculateInertia) {
   }
 }
 
+TEST(FastPhysicsBody, MassIncludesAllLinks) {
+  // General description:
+  // Verifies the body's mass is the sum of every link's mass, not only the root
+  // link's.
+  // Arrange: load a quadrotor with a 1.0 kg frame and four 0.055 kg propellers.
+  projectairsim::Simulator simulator;
+  simulator.LoadSceneWithJSON(physics_test_config);
+  auto actors = simulator.GetScene().GetActors();
+  ASSERT_EQ(actors.size(), 1);
+  auto& sim_robot = dynamic_cast<projectairsim::Robot&>(actors[0].get());
+
+  // Act: construct the physics body from the robot.
+  projectairsim::FastPhysicsBody body(sim_robot);
+
+  // Assert: 1.0 + 4 * 0.055 kg.
+  EXPECT_FLOAT_EQ(body.GetMass(), 1.22f);
+  EXPECT_FLOAT_EQ(body.GetMassInv(), 1.0f / 1.22f);
+}
+
+TEST(FastPhysicsModel, HoverForceBalancesWeightOfAllLinks) {
+  // General description:
+  // Verifies an upward force equal to the weight of the whole vehicle gives zero
+  // linear acceleration.
+  // Arrange: apply 1.22 kg of upward force (NED, so negative z), without drag.
+  projectairsim::Simulator simulator;
+  simulator.LoadSceneWithJSON(physics_test_config);
+  auto actors = simulator.GetScene().GetActors();
+  ASSERT_EQ(actors.size(), 1);
+  auto& sim_robot = dynamic_cast<projectairsim::Robot&>(actors[0].get());
+  auto body = std::make_shared<projectairsim::TestFastPhysicsBody>(sim_robot);
+  const float gravity = projectairsim::EarthUtils::kGravity;
+  body->SetEnvGravity(projectairsim::Vector3(0, 0, gravity));
+  body->SetExternalWrench(projectairsim::Wrench(
+      projectairsim::Vector3(0, 0, -1.22f * gravity),
+      projectairsim::Vector3::Zero()));
+
+  // Act: advance one 3 ms step from rest.
+  projectairsim::FastPhysicsModel model;
+  auto fp_body = std::static_pointer_cast<projectairsim::FastPhysicsBody>(body);
+  auto next_kin = model.CalcNextKinematicsNoCollision(0.003, fp_body);
+
+  // Assert: the vehicle hovers.
+  EXPECT_NEAR(next_kin.accels.linear.z(), 0.0f, 1e-4f);
+}
+
 TEST(FastPhysicsBody, InitializeDragFaces) {
   // General description:
   // Verifies initialize drag faces for FastPhysicsBody.
@@ -365,7 +410,7 @@ TEST(FastPhysicsBody, ReadWriteRobotData) {
       auto fp_body =
           std::make_shared<projectairsim::TestFastPhysicsBody>(sim_robot);
 
-      EXPECT_FLOAT_EQ(fp_body->GetMass(), 1.0);
+      EXPECT_FLOAT_EQ(fp_body->GetMass(), 1.22f);
 
       projectairsim::Kinematics kin;
       fp_body->ReadRobotData();

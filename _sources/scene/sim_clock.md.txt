@@ -49,6 +49,8 @@ Use the `engine-driven` clock when another runtime is responsible for advancing 
 
 From the **Unreal plugin** perspective this clock mode is **engine-driven** (the sim does not run its own periodic tick); on **Unreal Engine** builds the name is the **unreal-driven-clock**. Normally `AUnrealScene::Tick` forwards each frame's `DeltaTime` and drains fixed `step-ns` ticks. With [`clock.engine-substepping`](../config_scene.md#unreal-engine-clock-options), it instead runs one complete scene tick for each consumed Chaos substep using the actual substep duration, even when the scene has no Unreal Physics robot. Controllers, physics models, actuators, sensors, and timestamps therefore use that same measured delta. In this mode, `step-ns` is Chaos' maximum substep duration and Unreal's maximum of 16 substeps per frame is used. Other clock types ignore `engine-substepping` and do not capture Chaos substeps.
 
+In [Project AirSim Runtime](../../samples/projectairsim_runtime/README.md#clock-types), which has no rendering frame, the host is the Runtime main loop. It calls `AccumulateStep(step-ns)` and `ExternalTick()` back to back without waiting for wall-clock time, so sim time usually advances faster than real time.
+
 ```json
 "clock": {
   "type": "engine-driven",

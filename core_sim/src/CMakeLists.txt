@@ -24,6 +24,7 @@ add_library(
     string_utils.cpp
     math_utils.cpp
     geodetic_converter.cpp
+    geo_magnetic_table.cpp
     json_utils.cpp
     message/airspeed_message.cpp
     message/barometer_message.cpp

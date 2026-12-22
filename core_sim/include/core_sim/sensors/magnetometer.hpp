@@ -27,7 +27,9 @@ class ServiceManager;
 struct MagnetometerParams {
   enum class ReferenceSource {
     kReferenceSourceConstant = 0,
-    kReferenceSourceDipoleModel = 1
+    kReferenceSourceDipoleModel = 1,
+    // World Magnetic Model table shared with PX4 v1.12.3
+    kReferenceSourceWmmTable = 2
   };
   // 5 mgauss as per LSM303D spec-sheet
   // Table 3 (RMS is same as stddev)
@@ -39,7 +41,7 @@ struct MagnetometerParams {
 
   // use dipole model if there is enough compute power available
   bool dynamic_reference_source = true;
-  ReferenceSource ref_source = ReferenceSource::kReferenceSourceDipoleModel;
+  ReferenceSource ref_source = ReferenceSource::kReferenceSourceWmmTable;
   // bool dynamic_reference_source = false;
   // ReferenceSource ref_source = ReferenceSource::ReferenceSource_Constant;
 

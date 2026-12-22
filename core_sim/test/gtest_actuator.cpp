@@ -6,6 +6,7 @@
 #include "core_sim/actor/robot.hpp"
 #include "core_sim/actuators/actuator.hpp"
 #include "core_sim/actuators/lift_drag_control_surface.hpp"
+#include "core_sim/actuators/rotor.hpp"
 #include "core_sim/actuators/tilt.hpp"
 #include "core_sim/actuators/wheel.hpp"
 #include "core_sim/config_json.hpp"
@@ -51,6 +52,20 @@ class Scene {  // : public ::testing::Test {
                 }
             ]
         })"_json;
+    return config;
+  }
+
+  static json get_rotor_config() {
+    json config = get_actuator_config();
+    config["actuators"][0]["rotor-settings"] = R"({
+        "turning-direction": "clockwise",
+        "normal-vector": "0.0 0.0 -1.0",
+        "coeff-of-thrust": 0.109919,
+        "coeff-of-torque": 0.040164,
+        "max-rpm": 6396.667,
+        "propeller-diameter": 0.2286,
+        "smoothing-tc": 0.005
+      })"_json;
     return config;
   }
 };
@@ -145,6 +160,55 @@ TEST(Actuator, LoadsOneActuator) {
   auto& actuators = robot.GetActuators();
   // Assert: check result from `EXPECT_EQ(actuators.size(), 1);`.
   EXPECT_EQ(actuators.size(), 1);
+}
+
+TEST(Actuator, RotorReportsThrustAndTorqueItApplies) {
+  // General description:
+  // Verifies the thrust and torque a rotor reports are the ones it applies to
+  // the vehicle, including the effect of air density.
+  // Arrange: a default rotor in air half as dense as at sea level.
+  auto config_json = projectairsim::Scene::get_rotor_config();
+  auto robot = projectairsim::Scene::MakeRobot("TestRobot");
+  projectairsim::Scene::LoadRobot(robot, config_json);
+  auto& rotor =
+      dynamic_cast<projectairsim::Rotor&>(robot.GetActuators().at(0).get());
+  rotor.SetAirDensityRatio(0.5f);
+
+  // Act: run at full throttle for 1 s, long enough for the motor lag to settle.
+  rotor.UpdateActuatorOutput({1.0f}, 1000000000);
+
+  // Assert: half of the rotor's sea level thrust (4.179446 N) and torque
+  // (0.055562 N.m), matching the applied wrench.
+  const auto& wrench = rotor.GetWrenchPoint().wrench;
+  EXPECT_NEAR(rotor.GetThrust(), 0.5f * 4.179446f, 1e-4f);
+  EXPECT_NEAR(rotor.GetTorque(), 0.5f * 0.055562f, 1e-5f);
+  EXPECT_FLOAT_EQ(wrench.force.norm(), rotor.GetThrust());
+  EXPECT_FLOAT_EQ(wrench.torque.norm(), rotor.GetTorque());
+}
+
+TEST(Actuator, RotorPowerScalesWithAirDensity) {
+  // General description:
+  // Verifies a rotor turning at the same speed needs half the power in air half
+  // as dense.
+  // Arrange: a default rotor.
+  auto config_json = projectairsim::Scene::get_rotor_config();
+  auto robot = projectairsim::Scene::MakeRobot("TestRobot");
+  projectairsim::Scene::LoadRobot(robot, config_json);
+  auto& rotor =
+      dynamic_cast<projectairsim::Rotor&>(robot.GetActuators().at(0).get());
+
+  // Act: run at full throttle at sea level, then in thinner air.
+  rotor.SetAirDensityRatio(1.0f);
+  rotor.UpdateActuatorOutput({1.0f}, 1000000000);
+  const float sea_level_power = rotor.GetPowerConsumption();
+  const float sea_level_speed = rotor.GetRotatingSpeed();
+  rotor.SetAirDensityRatio(0.5f);
+  rotor.UpdateActuatorOutput({1.0f}, 1000000000);
+
+  // Assert: same speed, half the power.
+  EXPECT_GT(sea_level_power, 0.0f);
+  EXPECT_NEAR(rotor.GetRotatingSpeed(), sea_level_speed, 1e-2f);
+  EXPECT_NEAR(rotor.GetPowerConsumption(), 0.5f * sea_level_power, 1e-2f);
 }
 
 TEST(Actuator, CachesControllerSignalIndex) {

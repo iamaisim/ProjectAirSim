@@ -5,6 +5,7 @@
 #ifndef PHYSICS_INCLUDE_JSBSIM_PHYSICS_HPP_
 #define PHYSICS_INCLUDE_JSBSIM_PHYSICS_HPP_
 
+#include <limits>
 #include <vector>
 
 #include "base_physics.hpp"
@@ -63,6 +64,7 @@ class JSBSimPhysicsBody : public BasePhysicsBody {
  private:
   void EnsureJSBSimInitialized();
   void InitializeJSBSim();
+  void ApplyWind();
   bool IsTakeoffCommandActive() const;
   void SyncJSBSimStateToKinematics(const Kinematics& kinematics);
   Kinematics GetKinematicsFromModel();
@@ -80,6 +82,10 @@ class JSBSimPhysicsBody : public BasePhysicsBody {
   std::shared_ptr<JSBSim::FGFDMExec> model_;
   double jsbsim_dt_sec_ = kDefaultJSBSimDtSec;
   bool jsbsim_initialized_ = false;
+  bool turbulence_ = false;
+  // Wind last given to JSBSim; NaN until the first step so it is always sent.
+  Vector3 applied_wind_ =
+      Vector3::Constant(std::numeric_limits<float>::quiet_NaN());
 };
 
 // -----------------------------------------------------------------------------

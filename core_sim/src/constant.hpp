@@ -409,6 +409,7 @@ class Constant {
     static constexpr const char* jsbsim_engine_path = "jsbsim-engine-path";
     static constexpr const char* jsbsim_systems_path = "jsbsim-systems-path";
     static constexpr const char* jsbsim_dt = "jsbsim-dt";
+    static constexpr const char* jsbsim_turbulence = "jsbsim-turbulence";
     static constexpr const char* jsbsim_ground_mode = "jsbsim-ground-mode";
     static constexpr const char* jsbsim_ground_mode_constant = "constant";
     static constexpr const char* jsbsim_ground_mode_terrain = "terrain";

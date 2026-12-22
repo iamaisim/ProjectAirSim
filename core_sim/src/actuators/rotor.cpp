@@ -388,8 +388,12 @@ void Rotor::Impl::UpdateActuatorOutput(const ControlSignals& control_signals,
                         ? 0.0f
                         : rotating_speed_raw;
 
-  thrust_scalar_ = control_signal_filtered * rotor_settings_.max_thrust;
+  // forces and torques are proportional to air density:
+  // http://physics.stackexchange.com/a/32013/14061
+  thrust_scalar_ = control_signal_filtered * rotor_settings_.max_thrust *
+                   air_density_ratio_;
   torque_scalar_ = control_signal_filtered * rotor_settings_.max_torque *
+                   air_density_ratio_ *
                    static_cast<int>(rotor_settings_.turning_direction);
 
   if (is_fault_injected_) {
@@ -401,13 +405,11 @@ void Rotor::Impl::UpdateActuatorOutput(const ControlSignals& control_signals,
 
   power_ = abs(torque_scalar_ * rotating_speed_raw);
 
-  // forces and torques are proportional to air density:
-  // http://physics.stackexchange.com/a/32013/14061
   Vector3 wrench_force_rotor_frame =
-      rotor_settings_.normal_vector * thrust_scalar_ * air_density_ratio_;
+      rotor_settings_.normal_vector * thrust_scalar_;
 
   Vector3 wrench_torque_rotor_frame =
-      rotor_settings_.normal_vector * torque_scalar_ * air_density_ratio_;
+      rotor_settings_.normal_vector * torque_scalar_;
 
   // Apply tilt rotation
   wrench_point_.wrench.force =

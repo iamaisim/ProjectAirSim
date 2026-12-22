@@ -160,6 +160,10 @@ response path, such as `NeedsCollisionResponse()` and
 `CalcNextKinematicsWithCollision()`, is separate from the JSBSim terrain
 callback.
 
+## Wind
+
+The scene wind (`World.set_wind_velocity()` or the scene configuration) is passed to JSBSim on every physics step, so it can be changed during a flight.
+
 ## Timestep
 
 JSBSim robots support a configurable internal physics timestep through the

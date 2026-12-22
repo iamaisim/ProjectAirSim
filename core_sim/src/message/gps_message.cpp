@@ -22,8 +22,8 @@ class GpsMessage::Impl : public MessageImpl {
  public:
   Impl();
 
-  Impl(TimeNano time_stamp, TimeMilli time_utc_millis, float latitude,
-       float longitude, float altitude, float epv, float eph,
+  Impl(TimeNano time_stamp, TimeMilli time_utc_millis, double latitude,
+       double longitude, float altitude, float epv, float eph,
        int position_cov_type, int fix_type, Vector3 velocity);
 
   ~Impl() override {}
@@ -39,8 +39,8 @@ class GpsMessage::Impl : public MessageImpl {
  private:
   TimeNano time_stamp;
   TimeMilli time_utc_millis;
-  float latitude;
-  float longitude;
+  double latitude;
+  double longitude;
   float altitude;
   float epv;
   float eph;
@@ -52,7 +52,7 @@ class GpsMessage::Impl : public MessageImpl {
 GpsMessage::GpsMessage() : Message(std::make_shared<GpsMessage::Impl>()) {}
 
 GpsMessage::GpsMessage(TimeNano time_stamp, TimeMilli time_utc_millis,
-                       float latitude, float longitude, float altitude,
+                       double latitude, double longitude, float altitude,
                        float epv, float eph, int position_cov_type,
                        int fix_type, Vector3 velocity)
     : Message(std::make_shared<GpsMessage::Impl>(
@@ -76,7 +76,7 @@ json GpsMessage::getData() const {
 GpsMessage::Impl::Impl() : MessageImpl(MessageType::kGps) {}
 
 GpsMessage::Impl::Impl(TimeNano time_stamp, TimeMilli time_utc_millis,
-                       float latitude, float longitude, float altitude,
+                       double latitude, double longitude, float altitude,
                        float epv, float eph, int position_cov_type,
                        int fix_type, Vector3 velocity)
     : MessageImpl(MessageType::kGps),

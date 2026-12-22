@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Tile-map support classes (`ATileCameraActor`, `ATileHttpServerActor`, `UTileMercatorLibrary`) and documentation for use with QGroundControl custom maps ([#112](https://github.com/iamaisim/ProjectAirSim/pull/112))
 
 ### Fixed
+- GPS latitude and longitude keep their full precision in messages. They were rounded to steps of about 0.4 m north and 0.6 m east at the default home position.
 - Other robots' weather actors are hidden from each robot's cameras so multi-robot weather no longer stacks in scene captures ([#243](https://github.com/iamaisim/ProjectAirSim/pull/243))
 - Fast Physics vehicles now weigh the sum of all their links instead of only the root link, so configs with massive non-root links (including the sample quadrotors: 1.22 kg, previously simulated as 1.0 kg) need more thrust to hover ([#239](https://github.com/iamaisim/ProjectAirSim/issues/239)).
 

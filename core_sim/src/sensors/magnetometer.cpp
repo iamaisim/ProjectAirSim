@@ -49,6 +49,10 @@ class Magnetometer::Impl : public SensorImpl {
 
   void Load(ConfigJson config_json);
 
+  const MagnetometerParams& GetMagnetometerSettings() const {
+    return magnetometer_settings_;
+  }
+
   void Initialize(const Kinematics&, const Environment&);
 
   void OnBeginUpdate() override;
@@ -101,6 +105,11 @@ Magnetometer::Magnetometer(const std::string& id, bool is_enabled,
 
 void Magnetometer::Load(ConfigJson config_json) {
   return static_cast<Magnetometer::Impl*>(pimpl.get())->Load(config_json);
+}
+
+const MagnetometerParams& Magnetometer::GetMagnetometerSettings() const {
+  return static_cast<Magnetometer::Impl*>(pimpl.get())
+      ->GetMagnetometerSettings();
 }
 
 void Magnetometer::Initialize(const Kinematics& kinematics,
@@ -193,6 +202,12 @@ void Magnetometer::Impl::Update(const TimeNano sim_time,
               ground_truth_.environment->env_info.geo_point) *
           1e4f;  // Convert units from Tesla to Gauss
       break;
+    case MagnetometerParams::ReferenceSource::kReferenceSourceWmmTable:
+      magnetic_field_true_ =
+          EarthUtils::GetMagneticFieldFromTable(
+              ground_truth_.environment->env_info.geo_point) *
+          1e4f;  // Convert units from Tesla to Gauss
+      break;
     default:
       throw Error("Magnetometer sensor ReferenceSource is invalid");
   }
@@ -278,6 +293,22 @@ void Magnetometer::Loader::LoadMagnetometerSettings(
   impl_.magnetometer_settings_.noise_bias =
       JsonUtils::GetVector3(json, Constant::Config::noise_bias,
                             impl_.magnetometer_settings_.noise_bias);
+
+  const auto ref_source =
+      JsonUtils::GetString(json, Constant::Config::ref_source, "wmm-table");
+  if (ref_source == "wmm-table") {
+    impl_.magnetometer_settings_.ref_source =
+        MagnetometerParams::ReferenceSource::kReferenceSourceWmmTable;
+  } else if (ref_source == "dipole") {
+    impl_.magnetometer_settings_.ref_source =
+        MagnetometerParams::ReferenceSource::kReferenceSourceDipoleModel;
+  } else if (ref_source == "constant") {
+    impl_.magnetometer_settings_.ref_source =
+        MagnetometerParams::ReferenceSource::kReferenceSourceConstant;
+  } else {
+    throw Error("Magnetometer 'ref-source' must be 'wmm-table', 'dipole' or "
+                "'constant', not '" + ref_source + "'.");
+  }
 
   impl_.logger_.LogVerbose(impl_.name_, "Loaded Magnetometer settings");
 }

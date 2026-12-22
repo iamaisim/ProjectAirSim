@@ -156,3 +156,34 @@ TEST(Magnetometer, SetsIsLoaded) {
   projectairsim::Robot::LoadMagnetometer(magnetometer, magnetometer_json);
   EXPECT_EQ(magnetometer.IsLoaded(), true);
 }
+
+namespace {
+projectairsim::Magnetometer LoadWithRefSource(const char* ref_source) {
+  auto json = projectairsim::Robot::GetBasicMagnetometerConfig();
+  if (ref_source != nullptr) json["ref-source"] = ref_source;
+  auto magnetometer = projectairsim::Robot::MakeMagnetometer(
+      json["id"], json["enabled"], json["parent-link"]);
+  projectairsim::Robot::LoadMagnetometer(magnetometer, json);
+  return magnetometer;
+}
+}  // namespace
+
+TEST(Magnetometer, DefaultsToWmmTableReference) {
+  EXPECT_EQ(LoadWithRefSource(nullptr).GetMagnetometerSettings().ref_source,
+            projectairsim::MagnetometerParams::ReferenceSource::
+                kReferenceSourceWmmTable);
+}
+
+TEST(Magnetometer, LoadsRefSource) {
+  using Source = projectairsim::MagnetometerParams::ReferenceSource;
+  EXPECT_EQ(LoadWithRefSource("dipole").GetMagnetometerSettings().ref_source,
+            Source::kReferenceSourceDipoleModel);
+  EXPECT_EQ(LoadWithRefSource("constant").GetMagnetometerSettings().ref_source,
+            Source::kReferenceSourceConstant);
+  EXPECT_EQ(LoadWithRefSource("wmm-table").GetMagnetometerSettings().ref_source,
+            Source::kReferenceSourceWmmTable);
+}
+
+TEST(Magnetometer, RejectsUnknownRefSource) {
+  EXPECT_ANY_THROW(LoadWithRefSource("igrf"));
+}

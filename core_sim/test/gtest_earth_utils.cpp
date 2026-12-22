@@ -9,6 +9,7 @@ namespace projectairsim = microsoft::projectairsim;
 
 using projectairsim::EarthUtils;
 using projectairsim::GeoPoint;
+using projectairsim::TransformUtils;
 
 TEST(EarthUtils, MagneticFieldAtNorthernGeomagneticPole) {
   const auto field =
@@ -69,4 +70,47 @@ TEST(EarthUtils, MagneticFieldDecreasesWithAltitude) {
   EXPECT_LT(elevated_field.norm(), surface_field.norm());
   EXPECT_NEAR(elevated_field.norm() / surface_field.norm(), expected_ratio,
               1e-6);
+}
+
+// Expected values are PX4 v1.12.3's own lookup of the same table
+// (get_mag_declination_degrees and friends).
+TEST(EarthUtils, MagneticFieldFromTableAtGridNode) {
+  double declination, inclination;
+  const auto field = EarthUtils::GetMagneticFieldFromTable(
+      GeoPoint(30.0, -100.0, 0.0f), declination, inclination);
+
+  EXPECT_NEAR(declination, 824 * 1e-4, 1e-6);
+  EXPECT_NEAR(TransformUtils::ToDegrees(inclination), 58.3386, 1e-3);
+  EXPECT_NEAR(field.norm(), 0.46530e-4, 1e-9);
+}
+
+TEST(EarthUtils, MagneticFieldFromTableInterpolatesLikePx4) {
+  double declination, inclination;
+  const auto field = EarthUtils::GetMagneticFieldFromTable(
+      GeoPoint(29.4296743, -95.1638485, 8.6f), declination, inclination);
+
+  EXPECT_NEAR(TransformUtils::ToDegrees(declination), 1.8901, 1e-3);
+  EXPECT_NEAR(TransformUtils::ToDegrees(inclination), 58.0718, 1e-3);
+  EXPECT_NEAR(field.norm(), 0.46305e-4, 1e-9);
+  EXPECT_NEAR(std::atan2(field.y(), field.x()), declination, 1e-6);
+  EXPECT_NEAR(std::atan2(field.z(), std::hypot(field.x(), field.y())),
+              inclination, 1e-6);
+}
+
+TEST(EarthUtils, MagneticFieldFromTableAtTableEdges) {
+  double declination, inclination;
+  const auto east = EarthUtils::GetMagneticFieldFromTable(
+      GeoPoint(10.0, 180.0, 0.0f), declination, inclination);
+  const auto west =
+      EarthUtils::GetMagneticFieldFromTable(GeoPoint(10.0, -180.0, 0.0f));
+  EXPECT_NEAR(east.x(), west.x(), 1e-12);
+  EXPECT_NEAR(east.y(), west.y(), 1e-12);
+  EXPECT_NEAR(east.z(), west.z(), 1e-12);
+
+  EarthUtils::GetMagneticFieldFromTable(GeoPoint(90.0, 180.0, 0.0f),
+                                        declination, inclination);
+  EXPECT_NEAR(declination, -30329 * 1e-4, 1e-6);
+  EarthUtils::GetMagneticFieldFromTable(GeoPoint(-90.0, -180.0, 0.0f),
+                                        declination, inclination);
+  EXPECT_NEAR(declination, 26020 * 1e-4, 1e-6);
 }

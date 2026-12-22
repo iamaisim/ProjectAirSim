@@ -69,6 +69,7 @@ sensors/qgc_video_stream.md
 sensors/segmentation.md
 sensors/lidar.md
 sensors/radar.md
+sensors/magnetometer.md
 sensors/battery.md
 development/sensors/display.md
 ```

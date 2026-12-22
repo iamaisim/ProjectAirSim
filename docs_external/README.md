@@ -87,7 +87,7 @@ See **[Transitioning from AirSim](transition_from_airsim.md)** for guidance on c
 - GPS
 - IMU
 - **[Lidar](sensors/lidar.md)**
-- Magnetometer
+- **[Magnetometer](sensors/magnetometer.md)**
 - **[Radar](sensors/radar.md)**
 
 ### Scene

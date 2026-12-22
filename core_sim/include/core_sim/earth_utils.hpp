@@ -272,6 +272,19 @@ class EarthUtils {
     return Vector3(static_cast<float>(north), static_cast<float>(east),
                    static_cast<float>(down));
   }
+
+  // Magnetic field (NED, Tesla) from the World Magnetic Model tables that
+  // PX4 v1.12.3 uses for its declination lookup: a 10 degree grid with
+  // bilinear interpolation, at sea level. Declination and inclination are
+  // expressed in radians.
+  static Vector3 GetMagneticFieldFromTable(const GeoPoint& geo_point,
+                                           double& declination,
+                                           double& inclination);
+
+  static Vector3 GetMagneticFieldFromTable(const GeoPoint& geo_point) {
+    double declination, inclination;
+    return GetMagneticFieldFromTable(geo_point, declination, inclination);
+  }
 };
 
 }  // namespace projectairsim

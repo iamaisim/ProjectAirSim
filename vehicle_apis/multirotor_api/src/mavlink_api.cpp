@@ -260,6 +260,25 @@ void MavLinkApi::SendSystemTime(void) {
   }
 }
 
+void MavLinkApi::SendSimTimeHeartbeat(void) {
+  // Called with connection_mutex_ held. Sends the GCS heartbeat once every
+  // kSimTimeHeartbeatPeriodUs of sim time, so PX4 in lock-step sees a steady
+  // 1 Hz datalink at any sim-to-wall ratio.
+  if (!sim_time_heartbeat_ || mav_vehicle_ == nullptr || !connected_) return;
+  const TimeMicro now = SimClock::Get()->NowSimMicros();
+  if (sim_time_heartbeat_sent_ && now >= last_heartbeat_sim_us_ &&
+      (now - last_heartbeat_sim_us_) < kSimTimeHeartbeatPeriodUs) {
+    return;
+  }
+  sim_time_heartbeat_sent_ = true;
+  last_heartbeat_sim_us_ = now;
+  try {
+    mav_vehicle_->sendMessage(gcs_heartbeat_);
+  } catch (std::exception& e) {
+    AddStatusMessage(std::string("Error sending heartbeat: ") + e.what());
+  }
+}
+
 void MavLinkApi::SetKinematics(const Kinematics* kinematics) {}
 
 void MavLinkApi::Update() {
@@ -271,6 +290,10 @@ void MavLinkApi::Update() {
       // connection_/hil_node_ while this thread is sending. Release before the
       // lockstep wait below so teardown is not blocked on PX4 actuator replies.
       std::lock_guard<std::mutex> lock(connection_mutex_);
+
+      // Keep the GCS datalink alive in sim time, including before PX4's
+      // first heartbeat and while lock-step is not yet active.
+      SendSimTimeHeartbeat();
 
       // TODO: if (sensors_ == nullptr || !connected_ || connection_ == nullptr ||
       if (stopping_ || imu_sensor_ == nullptr || !connected_ ||
@@ -1119,6 +1142,7 @@ void MavLinkApi::Disconnect() {
     mav_vehicle_->getConnection()->stopLoggingSendMessage();
     mav_vehicle_->close();
     mav_vehicle_ = nullptr;
+    sim_time_heartbeat_ = false;
   }
 
   if (gimbal_node_ != nullptr) {
@@ -1613,7 +1637,18 @@ void MavLinkApi::ConnectVehicle() {
   heartbeat.base_mode = 0;      // ignored by PX4
   heartbeat.custom_mode = 0;    // ignored by PX4
   heartbeat.system_status = 0;  // ignored by PX4
-  mav_vehicle_->startHeartbeat(heartbeat);
+  if (connection_info_.lock_step) {
+    // PX4 in lock-step runs on sim time: send the heartbeat from Update()
+    // every second of sim time (SendSimTimeHeartbeat) instead of every second
+    // of wall time, which PX4 would see as a datalink loss when the sim runs
+    // faster than real time.
+    std::lock_guard<std::mutex> lock(connection_mutex_);
+    gcs_heartbeat_ = heartbeat;
+    sim_time_heartbeat_sent_ = false;
+    sim_time_heartbeat_ = true;
+  } else {
+    mav_vehicle_->startHeartbeat(heartbeat);
+  }
 
   // wait for px4 to connect so we can safely send any configured parameters
   while (!send_params_ && connected_) {

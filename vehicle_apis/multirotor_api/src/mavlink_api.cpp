@@ -341,7 +341,7 @@ void MavLinkApi::Update() {
     }
 
     // wait for px4 to respond with actuator message
-    if (lock_step_active_) {
+    if (lock_step_active_ || pacing_with_px4_) {
       std::unique_lock<std::mutex> ul(mutex_received_actuator_controls_);
 
       if (!cv_received_actuator_controls_.wait_for(
@@ -359,6 +359,7 @@ void MavLinkApi::Update() {
               "MavLinkApi::Update(): timeout waiting for actuator control "
               "message from controller--resetting lockstep");
           lock_step_active_ = false;
+          pacing_with_px4_ = false;
         } else {
           // Timeout waiting for actuator control message--note but proceed for
           // now
@@ -1202,6 +1203,7 @@ void MavLinkApi::ResetState() {
   stopping_ = false;  // fresh (re)connect: clear any prior teardown flag
   received_actuator_controls_ = false;
   lock_step_active_ = false;
+  pacing_with_px4_ = false;
   lock_step_enabled_ = connection_info_.lock_step;
   has_gps_lock_ = false;
   send_params_ = false;
@@ -1882,6 +1884,11 @@ void MavLinkApi::HandleLockStep(void) {
 
   // If lockstep isn't active but is enabled and we've finished the vehicle
   // setup, see if we can enter lockstep mode
+  // Pace the sim with PX4 from its first reply. Vehicle setup (parameters,
+  // home) waits in wall time, and a free-running scene faster than real time
+  // would meanwhile send PX4 bursts of HIL_SENSOR that it cannot keep up with.
+  if (lock_step_enabled_) pacing_with_px4_ = true;
+
   if (!lock_step_active_ && lock_step_enabled_ && connected_vehicle_) {
     // && (HilActuatorControlsMessage.flags & 0x1))    // todo: enable this
     // check when this flag is widely available...

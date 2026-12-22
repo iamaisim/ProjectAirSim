@@ -412,6 +412,10 @@ class MavLinkApi : public VTOLFWApiBase {
   bool lock_step_enabled_ = false;  // If true, perform simulation in lock-step
                                     // with the controller if possible
   bool received_actuator_controls_ = false;
+  // Lock-step is enabled and PX4 has answered at least one HIL_SENSOR: wait
+  // for PX4 on every step even before lock-step is confirmed, so the sim does
+  // not run ahead of PX4 while the timestamps line up.
+  bool pacing_with_px4_ = false;
   std::mutex mutex_received_actuator_controls_;
   std::condition_variable cv_received_actuator_controls_;
   std::string is_ready_message_;

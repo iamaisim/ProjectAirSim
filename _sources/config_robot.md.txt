@@ -719,7 +719,7 @@ For each sensor type's specific settings, see the sensor pages:
 - GPS Settings
 - IMU Settings
 - **[Lidar Settings](sensors/lidar.md)**
-- Magnetometer Settings
+- **[Magnetometer Settings](sensors/magnetometer.md)**
 - **[Radar Settings](sensors/radar.md)**
 
 ---

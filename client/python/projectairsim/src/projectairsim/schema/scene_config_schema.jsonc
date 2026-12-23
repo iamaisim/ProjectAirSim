@@ -422,6 +422,22 @@
                 }
             }
         },
+        "tile-server": {
+            "type": "object",
+            "description": "HTTP server that renders map tiles of the scene, e.g. for a QGroundControl custom map",
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "default": false
+                },
+                "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535,
+                    "default": 8080
+                }
+            }
+        },
         "segmentation": {
             "type": "object",
             "required": [

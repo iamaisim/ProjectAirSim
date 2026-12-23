@@ -67,6 +67,8 @@ class Scene::Loader {
 
   void LoadVRMode(const json& json);
 
+  void LoadTileServerSettings(const json& json);
+
   std::string GetActorID(const json& json);
 
   std::string GetActorType(const json& json, const std::string& actor_id);
@@ -119,6 +121,8 @@ class Scene::Impl : public ComponentWithTopicsAndServiceMethods {
   const SegmentationSettings& GetSegmentationSettings() const;
 
   const bool GetVRMode() const;
+
+  const TileServerSettings& GetTileServerSettings() const;
 
   const HomeGeoPoint& GetHomeGeoPoint() const;
 
@@ -228,6 +232,7 @@ class Scene::Impl : public ComponentWithTopicsAndServiceMethods {
   SegmentationSettings segmentation_settings_;
   HomeGeoPoint home_geo_point_;
   bool vr_mode_;
+  TileServerSettings tile_server_settings_;
   SceneType scene_type_;
   std::string tiles_dir_;
   std::string horizon_tiles_dir_;
@@ -353,6 +358,10 @@ const SegmentationSettings& Scene::GetSegmentationSettings() const {
 }
 
 const bool Scene::GetVRMode() const { return pimpl_->GetVRMode(); }
+
+const TileServerSettings& Scene::GetTileServerSettings() const {
+  return pimpl_->GetTileServerSettings();
+}
 
 const HomeGeoPoint& Scene::GetHomeGeoPoint() const {
   return pimpl_->GetHomeGeoPoint();
@@ -553,6 +562,10 @@ const SegmentationSettings& Scene::Impl::GetSegmentationSettings() const {
 }
 
 const bool Scene::Impl::GetVRMode() const { return vr_mode_; }
+
+const TileServerSettings& Scene::Impl::GetTileServerSettings() const {
+  return tile_server_settings_;
+}
 
 const HomeGeoPoint& Scene::Impl::GetHomeGeoPoint() const {
   return home_geo_point_;
@@ -1239,6 +1252,8 @@ void Scene::Loader::LoadSceneWithJSON(const json& json) {
 
   LoadVRMode(json);
 
+  LoadTileServerSettings(json);
+
   // TODO Move to LoadSimTopicCallbackSettings() if adding ability to configure
   // a set of topic paths to enable
   bool enable_sim_topic_callback = JsonUtils::GetInteger(
@@ -1697,6 +1712,44 @@ void Scene::Loader::LoadVRMode(const json& json) {
   impl_.vr_mode_ = JsonUtils::GetBoolean(json, Constant::Config::vr_mode);
   impl_.logger_.LogVerbose(impl_.name_, "[%s][%d] 'vr-mode' loaded.",
                            impl_.id_.c_str(), impl_.vr_mode_);
+}
+
+void Scene::Loader::LoadTileServerSettings(const json& json) {
+  impl_.logger_.LogVerbose(impl_.name_, "[%s] Loading 'tile-server'.",
+                           impl_.id_.c_str());
+  impl_.tile_server_settings_ = TileServerSettings();
+
+  const auto tile_json =
+      JsonUtils::GetJsonObject(json, Constant::Config::tile_server);
+  if (JsonUtils::IsEmpty(tile_json)) return;
+
+  const auto enabled = tile_json.find(Constant::Config::enabled);
+  if (enabled != tile_json.end()) {
+    if (!enabled->is_boolean()) {
+      throw Error("Scene setting 'tile-server.enabled' must be true or false.");
+    }
+    impl_.tile_server_settings_.enabled = enabled->get<bool>();
+  }
+
+  const auto port = tile_json.find(Constant::Config::port);
+  if (port != tile_json.end()) {
+    if (!port->is_number_integer()) {
+      throw Error(
+          "Scene setting 'tile-server.port' must be an integer in 1-65535.");
+    }
+    const auto value = port->get<int64_t>();
+    if (value < 1 || value > 65535) {
+      throw Error("Scene setting 'tile-server.port' must be in 1-65535, got " +
+                  std::to_string(value) + ".");
+    }
+    impl_.tile_server_settings_.port = static_cast<int>(value);
+  }
+
+  impl_.logger_.LogVerbose(impl_.name_,
+                           "[%s] 'tile-server' loaded: enabled=%d port=%d.",
+                           impl_.id_.c_str(),
+                           impl_.tile_server_settings_.enabled,
+                           impl_.tile_server_settings_.port);
 }
 
 std::string Scene::Loader::GetActorType(const json& json,

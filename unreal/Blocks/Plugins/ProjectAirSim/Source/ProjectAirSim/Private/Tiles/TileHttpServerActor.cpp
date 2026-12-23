@@ -44,58 +44,115 @@ void ATileHttpServerActor::EndPlay(const EEndPlayReason::Type EndPlayReason) {
   Super::EndPlay(EndPlayReason);
 }
 
-void ATileHttpServerActor::StartServer() {
-  if (HttpRouter.IsValid()) {
-    return;
+namespace {
+
+// UE's HTTP router cannot unbind parameterized routes such as /tiles/:z/:x/:y
+// (FHttpRequestHandlerRegistrar::RemoveDynamicRoute never removes the handle),
+// and a stale handle shadows any route bound later on the same path. So each
+// port/route pair is bound once per process and forwards requests to the actor
+// that currently owns it. Accessed on the game thread only.
+TMap<FString, TWeakObjectPtr<ATileHttpServerActor>>& TileRouteOwners() {
+  static TMap<FString, TWeakObjectPtr<ATileHttpServerActor>> Owners;
+  return Owners;
+}
+
+}  // namespace
+
+bool ATileHttpServerActor::StartServer() {
+  if (!ActiveRouteKey.IsEmpty()) {
+    return true;
   }
 
+  LastError.Reset();
   NormalizeZoomSettings();
-  FHttpServerModule& HttpServerModule = FHttpServerModule::Get();
-  HttpRouter = HttpServerModule.GetHttpRouter(Port);
-  if (!HttpRouter.IsValid()) {
-    UE_LOG(LogTileHttpServer, Warning,
-           TEXT("Failed to get HTTP router on port %d"), Port);
-    return;
+  if (Port < 1 || Port > 65535) {
+    LastError = FString::Printf(TEXT("Invalid tile server port %d: use 1-65535."), Port);
+    UE_LOG(LogTileHttpServer, Warning, TEXT("%s"), *LastError);
+    return false;
   }
 
   const FString Route = FString::Printf(TEXT("%s/:z/:x/:y"), *RoutePrefix);
-  TWeakObjectPtr<ATileHttpServerActor> WeakThis(this);
-  // UE 5.2 declares FHttpRequestHandler as a TFunction; newer engines use a
-  // TDelegate.
-#if UE_IS_5_2
-  const FHttpRequestHandler Handler = FHttpRequestHandler(
-#else
-  const FHttpRequestHandler Handler = FHttpRequestHandler::CreateLambda(
-#endif
-      [WeakThis](const FHttpServerRequest& Request,
-                 const FHttpResultCallback& OnComplete) {
-        if (!WeakThis.IsValid()) {
-          return false;
-        }
-        return WeakThis->HandleTileRequest(Request, OnComplete);
-      });
-  RouteHandle =
-      HttpRouter->BindRoute(FHttpPath(Route), EHttpServerRequestVerbs::VERB_GET,
-                            Handler);
+  const FString Key = FString::Printf(TEXT("%d%s"), Port, *Route);
+  if (TWeakObjectPtr<ATileHttpServerActor>* Owner = TileRouteOwners().Find(Key)) {
+    if (Owner->IsValid() && Owner->Get() != this) {
+      LastError = FString::Printf(
+          TEXT("Tile server route %s on port %d is already served by %s."),
+          *Route, Port, *Owner->Get()->GetName());
+      UE_LOG(LogTileHttpServer, Warning, TEXT("%s"), *LastError);
+      return false;
+    }
+    // The route is still bound from an earlier start; take it over.
+    *Owner = this;
+  } else {
+    FHttpServerModule& HttpServerModule = FHttpServerModule::Get();
+    // Listeners must be enabled before GetHttpRouter() so that it binds the
+    // port now and returns null if the port is taken, instead of failing
+    // silently later.
+    HttpServerModule.StartAllListeners();
+    TSharedPtr<IHttpRouter> Router =
+        HttpServerModule.GetHttpRouter(Port, /*bFailOnBindFailure=*/true);
+    if (!Router.IsValid()) {
+      LastError = FString::Printf(
+          TEXT("Tile server could not listen on port %d: the port is already in use or not permitted."),
+          Port);
+      UE_LOG(LogTileHttpServer, Warning, TEXT("%s"), *LastError);
+      return false;
+    }
 
-  HttpServerModule.StartAllListeners();
+    // UE 5.2 declares FHttpRequestHandler as a TFunction; newer engines use a
+    // TDelegate.
+#if UE_IS_5_2
+    const FHttpRequestHandler Handler = FHttpRequestHandler(
+#else
+    const FHttpRequestHandler Handler = FHttpRequestHandler::CreateLambda(
+#endif
+        [Key](const FHttpServerRequest& Request,
+              const FHttpResultCallback& OnComplete) {
+          const TWeakObjectPtr<ATileHttpServerActor>* Owner =
+              TileRouteOwners().Find(Key);
+          if (!Owner || !Owner->IsValid()) {
+            OnComplete(FHttpServerResponse::Error(
+                EHttpServerResponseCodes::ServiceUnavail,
+                TEXT("ServiceUnavailable"), TEXT("Tile server stopped")));
+            return true;
+          }
+          return Owner->Get()->HandleTileRequest(Request, OnComplete);
+        });
+    const FHttpRouteHandle Handle =
+        Router->BindRoute(FHttpPath(Route), EHttpServerRequestVerbs::VERB_GET,
+                          Handler);
+    if (!Handle.IsValid()) {
+      LastError = FString::Printf(
+          TEXT("Tile server route %s on port %d is already bound by other code."),
+          *Route, Port);
+      UE_LOG(LogTileHttpServer, Warning, TEXT("%s"), *LastError);
+      return false;
+    }
+    TileRouteOwners().Add(Key, this);
+  }
+
+  ActiveRouteKey = Key;
   UE_LOG(LogTileHttpServer, Log,
          TEXT("Tile HTTP server listening on port %d, route %s"), Port, *Route);
+  return true;
 }
 
 void ATileHttpServerActor::StopServer() {
-  if (!HttpRouter.IsValid()) {
+  if (ActiveRouteKey.IsEmpty()) {
     return;
   }
 
-  if (RouteHandle.IsValid()) {
-    HttpRouter->UnbindRoute(RouteHandle);
-    RouteHandle.Reset();
+  // Release the route instead of unbinding it (see TileRouteOwners()); it then
+  // answers 503 until a server starts on it again. StopAllListeners() is not
+  // called because it would also stop every other HTTP listener in the process.
+  if (TWeakObjectPtr<ATileHttpServerActor>* Owner =
+          TileRouteOwners().Find(ActiveRouteKey)) {
+    if (!Owner->IsValid() || Owner->Get() == this) {
+      Owner->Reset();
+    }
   }
-
-  FHttpServerModule::Get().StopAllListeners();
-  HttpRouter.Reset();
-  UE_LOG(LogTileHttpServer, Log, TEXT("Tile HTTP server stopped"));
+  ActiveRouteKey.Reset();
+  UE_LOG(LogTileHttpServer, Log, TEXT("Tile HTTP server stopped on port %d"), Port);
 }
 
 bool ATileHttpServerActor::HandleTileRequest(const FHttpServerRequest& Request,

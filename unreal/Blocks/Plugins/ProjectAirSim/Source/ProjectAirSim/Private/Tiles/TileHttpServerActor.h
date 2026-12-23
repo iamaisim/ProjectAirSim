@@ -65,11 +65,23 @@ class PROJECTAIRSIM_API ATileHttpServerActor : public AActor {
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Render")
   ATileCameraActor* TileCamera = nullptr;
 
+  /**
+   * Binds the tile route on Port. Returns false and sets LastError when the
+   * port is invalid or already in use, or the route is already bound.
+   */
   UFUNCTION(BlueprintCallable, Category = "HTTP")
-  void StartServer();
+  bool StartServer();
 
+  /** Unbinds this actor's route. Other HTTP listeners keep running. */
   UFUNCTION(BlueprintCallable, Category = "HTTP")
   void StopServer();
+
+  UFUNCTION(BlueprintPure, Category = "HTTP")
+  bool IsServerRunning() const { return !ActiveRouteKey.IsEmpty(); }
+
+  /** Why the last StartServer() failed; empty after a successful start. */
+  UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "HTTP")
+  FString LastError;
 
  private:
   void NormalizeZoomSettings();
@@ -85,7 +97,7 @@ class PROJECTAIRSIM_API ATileHttpServerActor : public AActor {
   UPROPERTY(Transient)
   UTextureRenderTarget2D* TileRenderTarget = nullptr;
 
-  TSharedPtr<IHttpRouter> HttpRouter;
-  FHttpRouteHandle RouteHandle;
+  // Port and route this actor currently serves; empty when stopped.
+  FString ActiveRouteKey;
   FCriticalSection RenderMutex;
 };

@@ -34,6 +34,14 @@ struct SegmentationSettings {
   bool use_owner_name = true;
 };
 
+// Scene-level "tile-server" settings: an HTTP server inside the renderer that
+// serves map tiles of the scene (e.g. as a QGroundControl custom map).
+struct TileServerSettings {
+  static constexpr int kDefaultPort = 8080;
+  bool enabled = false;
+  int port = kDefaultPort;
+};
+
 enum SceneType {
   kUnrealNative = 0,
   kCustomGIS = 1,
@@ -89,6 +97,8 @@ class Scene {
   const SegmentationSettings& GetSegmentationSettings() const;
 
   const bool GetVRMode() const;
+
+  const TileServerSettings& GetTileServerSettings() const;
 
   const HomeGeoPoint& GetHomeGeoPoint() const;
 

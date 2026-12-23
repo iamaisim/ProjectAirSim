@@ -289,6 +289,47 @@ TEST(Scene, RejectInvalidEngineFixedFps) {
                projectairsim::Error);
 }
 
+TEST(Scene, TileServerDisabledByDefault) {
+  json config = R"({"id": "a"})"_json;
+  auto scene = projectairsim::Simulator::MakeScene();
+  projectairsim::Simulator::LoadScene(scene, config);
+
+  const auto& settings = scene.GetTileServerSettings();
+  EXPECT_FALSE(settings.enabled);
+  EXPECT_EQ(settings.port, 8080);
+}
+
+TEST(Scene, LoadTileServerSettings) {
+  json config = R"({
+    "id": "a",
+    "tile-server": {"enabled": true, "port": 18080}
+  })"_json;
+  auto scene = projectairsim::Simulator::MakeScene();
+  projectairsim::Simulator::LoadScene(scene, config);
+
+  const auto& settings = scene.GetTileServerSettings();
+  EXPECT_TRUE(settings.enabled);
+  EXPECT_EQ(settings.port, 18080);
+}
+
+TEST(Scene, RejectInvalidTileServerPort) {
+  for (const auto* port : {"0", "65536", "-1", "\"8080\"", "80.5"}) {
+    json config = json::parse(std::string(R"({"id": "a", "tile-server": {"enabled": true, "port": )") +
+                              port + "}}");
+    auto scene = projectairsim::Simulator::MakeScene();
+    EXPECT_THROW(projectairsim::Simulator::LoadScene(scene, config),
+                 projectairsim::Error)
+        << "port " << port;
+  }
+}
+
+TEST(Scene, RejectNonBooleanTileServerEnabled) {
+  json config = R"({"id": "a", "tile-server": {"enabled": 1}})"_json;
+  auto scene = projectairsim::Simulator::MakeScene();
+  EXPECT_THROW(projectairsim::Simulator::LoadScene(scene, config),
+               projectairsim::Error);
+}
+
 // TODO Add tests for scene
 // TEST(Scene, SetCallbackPhysicsSetWrenches) {}
 // TEST(Scene, SetCallbackPhysicsStep) {}

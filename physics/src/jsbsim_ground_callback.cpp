@@ -7,7 +7,15 @@
 #include <cmath>
 
 #include "core_sim/math_utils.hpp"
+// Windows headers define ERROR, which collides with JSBSim's LogLevel::ERROR.
+#ifdef _WIN32
+#pragma push_macro("ERROR")
+#undef ERROR
+#endif
 #include "math/FGLocation.h"
+#ifdef _WIN32
+#pragma pop_macro("ERROR")
+#endif
 
 namespace microsoft {
 namespace projectairsim {

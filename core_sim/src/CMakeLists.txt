@@ -181,6 +181,8 @@ add_custom_command(TARGET ${TARGET_NAME}
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/../include ${UE_PLUGIN_SIMLIBS_DIR}/${TARGET_NAME}/include
     COMMAND ${CMAKE_COMMAND} -E make_directory ${UE_PLUGIN_SIMLIBS_DIR}/${TARGET_NAME}/jsbsim
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/../jsbsim/lib ${UE_PLUGIN_SIMLIBS_DIR}/${TARGET_NAME}/jsbsim/lib
+    # Replace the packaged JSBSim headers so ones dropped upstream don't linger.
+    COMMAND ${CMAKE_COMMAND} -E remove_directory ${UE_PLUGIN_SIMLIBS_DIR}/${TARGET_NAME}/jsbsim/include
     COMMAND ${CMAKE_COMMAND} -E make_directory ${UE_PLUGIN_SIMLIBS_DIR}/${TARGET_NAME}/jsbsim/include
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${JSBSIM_INCLUDE_DIR} ${UE_PLUGIN_SIMLIBS_DIR}/${TARGET_NAME}/jsbsim/include
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/commit_hash.txt ${UE_PLUGIN_SIMLIBS_DIR}/commit_hash.txt

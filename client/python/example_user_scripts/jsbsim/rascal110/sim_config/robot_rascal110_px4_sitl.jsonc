@@ -206,8 +206,9 @@
       "use-serial": false,
       "use-tcp": true,
       "tcp-port": 4560,
-      "local-host-ip": "172.18.144.1",
-      "control-ip-address": "remote",
+      "control-ip-address": "127.0.0.1",
+      // "local-host-ip": "xxx.xxx.xxx.xxx", // for PX4 on WSL2
+      // "control-ip-address": "remote",
       "control-port": 14540,
       "hil-gps-update-rate-hz": 10.0,
       "parameters": {
@@ -217,7 +218,12 @@
         "COM_OBL_RC_ACT": 1,
         "COM_RC_IN_MODE": 1,
         "LPE_LAT": 29.4296741,
-        "LPE_LON": -95.16384722
+        "LPE_LON": -95.16384722,
+        // At full throttle the JSBSim Rascal flips over on the runway roll
+        // (3 of 4 stock runs). PX4's own rascal airframes carry these two
+        // values, commented out, as the JSBSim takeoff fix.
+        "RWTO_MAX_THR": 0.6,
+        "FW_THR_SLEW_MAX": 0.3
       },
       // Match Tools/jsbsim_bridge/configs/rascal.xml and plane_sitl.main.mix.
       "actuator-order": [

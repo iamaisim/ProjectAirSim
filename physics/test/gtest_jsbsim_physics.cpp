@@ -5,6 +5,8 @@
 
 #include "jsbsim_physics.hpp"
 
+#include <cmath>
+#include <limits>
 #include <string>
 
 #include "core_sim/actor/robot.hpp"
@@ -13,8 +15,17 @@
 #include "core_sim/physics_common_utils.hpp"
 #include "core_sim/service_manager.hpp"
 #include "core_sim/transforms/transform_utils.hpp"
+// Windows headers define ERROR, which collides with JSBSim's LogLevel::ERROR.
+#ifdef _WIN32
+#pragma push_macro("ERROR")
+#undef ERROR
+#endif
 #include "FGFDMExec.h"
 #include "models/FGAccelerations.h"
+#include "models/FGPropagate.h"
+#ifdef _WIN32
+#pragma pop_macro("ERROR")
+#endif
 #include "gtest/gtest.h"
 #include "json.hpp"
 #include "state_manager.hpp"
@@ -176,6 +187,133 @@ TEST(JSBSimPhysicsModel, UsesConfiguredJSBSimDtAsMaximumSubstep) {
   EXPECT_DOUBLE_EQ(robot.GetJSBSimModel()->GetDeltaT(), 0.01);
 }
 
+TEST(JSBSimPhysicsModel, TickEqualToJSBSimDtRunsOneFrame) {
+  // TimeSec is a float: a 3 ms tick converted through it is 0.0030000000261 s.
+  // Splitting that against a 0.003 s JSBSim dt used to add a ~3e-11 s frame.
+  auto config = MakeJSBSimRobotConfig();
+  config["jsbsim-dt"] = 0.003;
+  auto robot =
+      projectairsim::Scene::MakeRobot("one_frame", GetProjectAirSimPluginPath());
+  projectairsim::Scene::LoadRobot(robot, config);
+  robot.SetStartLanded(false);
+
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  const auto first_frame = robot.GetJSBSimModel()->GetFrame();
+  const double first_time = robot.GetJSBSimModel()->GetSimTime();
+  model.StepPhysicsBody(kThreeMsNanos, body);
+
+  EXPECT_EQ(robot.GetJSBSimModel()->GetFrame(), first_frame + 1);
+  EXPECT_NEAR(robot.GetJSBSimModel()->GetSimTime() - first_time, 0.003,
+              1e-15);
+  EXPECT_DOUBLE_EQ(robot.GetJSBSimModel()->GetDeltaT(), 0.003);
+}
+
+TEST(JSBSimPhysicsModel, QuadrotorRestingOnContactsStaysLevel) {
+  // quadrotor_x stands on four STRUCTURE contacts with high static friction.
+  // A spurious sub-nanosecond frame per tick made the friction solver chatter
+  // at its static limit and rock the vehicle by several degrees.
+  auto config = MakeJSBSimRobotConfig("quadrotor_x");
+  config["jsbsim-dt"] = 0.003;
+  auto robot =
+      projectairsim::Scene::MakeRobot("resting_quad", GetProjectAirSimPluginPath());
+  projectairsim::Scene::LoadRobot(robot, config);
+  const double ground_asl_m = static_cast<double>(
+      robot.GetEnvironment().home_geo_point.geo_point.altitude);
+  robot.SetCallbackTerrainElevationUpdated(
+      [=](double, double) { return ground_asl_m; });
+  // The contacts sit 0.3193 m below the reference point; start them just
+  // touching the ground.
+  robot.UpdateKinematics(MakeKinematics(
+      {0.0f, 0.0f, -0.32f},
+      projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f, 0.0f),
+      projectairsim::Vector3::Zero()));
+  robot.UpdateEnvironment();
+  robot.SetStartLanded(true);
+
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+
+  for (int tick = 0; tick < 2000; ++tick) {  // 6 s of sim time
+    model.StepPhysicsBody(kThreeMsNanos, body);
+  }
+
+  auto* fdm = robot.GetJSBSimModel().get();
+  EXPECT_LT(std::abs(fdm->GetPropertyValue("attitude/phi-deg")), 0.05);
+  EXPECT_LT(std::abs(fdm->GetPropertyValue("attitude/theta-deg")), 0.05);
+  EXPECT_LT(std::abs(fdm->GetPropertyValue("forces/fby-gear-lbs")), 0.5);
+  EXPECT_LT(std::abs(fdm->GetPropertyValue("forces/fbx-gear-lbs")), 0.5);
+  EXPECT_LT(std::abs(fdm->GetPropertyValue("position/h-agl-ft")), 2.0);
+}
+
+namespace {
+
+// Steps a c310 once, then corrupts its JSBSim altitude and steps again.
+void ExpectDivergedStateIsFrozen(double corrupted_altitude_asl_ft) {
+  auto robot = MakeJSBSimRobot("diverged");
+  robot.SetStartLanded(false);
+  robot.UpdateKinematics(
+      MakeKinematics({1.0f, 2.0f, -50.0f},
+                     projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f,
+                                                                 0.0f),
+                     {20.0f, 0.0f, 0.0f}));
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  ASSERT_FALSE(body->HasDivergedState());
+  const auto last_valid = robot.GetKinematics();
+
+  robot.GetJSBSimModel()->GetPropagate()->SetAltitudeASL(
+      corrupted_altitude_asl_ft);
+  EXPECT_NO_THROW(model.StepPhysicsBody(kThreeMsNanos, body));
+  EXPECT_TRUE(body->HasDivergedState());
+
+  const double frozen_jsbsim_time = robot.GetJSBSimModel()->GetSimTime();
+  for (int tick = 0; tick < 10; ++tick) {
+    EXPECT_NO_THROW(model.StepPhysicsBody(kThreeMsNanos, body));
+  }
+  // JSBSim is no longer stepped and the robot stays at its last valid pose.
+  EXPECT_DOUBLE_EQ(robot.GetJSBSimModel()->GetSimTime(), frozen_jsbsim_time);
+  const auto kin = robot.GetKinematics();
+  EXPECT_TRUE(kin.pose.position.isApprox(last_valid.pose.position));
+  EXPECT_TRUE(kin.pose.orientation.isApprox(last_valid.pose.orientation));
+  EXPECT_TRUE(kin.twist.linear.isZero());
+  EXPECT_TRUE(kin.twist.angular.isZero());
+  EXPECT_TRUE(kin.accels.linear.isZero());
+}
+
+}  // namespace
+
+TEST(JSBSimPhysicsModel, StateBelowGroundFreezesRobotInsteadOfThrowing) {
+  ExpectDivergedStateIsFrozen(-1.0e6);  // a flipped airframe sinking
+}
+
+TEST(JSBSimPhysicsModel, NonFiniteStateFreezesRobotInsteadOfThrowing) {
+  ExpectDivergedStateIsFrozen(std::numeric_limits<double>::quiet_NaN());
+}
+
+TEST(JSBSimPhysicsModel, NormalFlightIsNotFlaggedAsDiverged) {
+  auto robot = MakeJSBSimRobot("normal_flight");
+  robot.SetStartLanded(false);
+  robot.UpdateKinematics(
+      MakeKinematics({0.0f, 0.0f, -300.0f},
+                     projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f,
+                                                                 0.0f),
+                     {60.0f, 0.0f, 0.0f}));
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+
+  for (int tick = 0; tick < 1000; ++tick) {  // 3 s of free flight
+    model.StepPhysicsBody(kThreeMsNanos, body);
+  }
+
+  EXPECT_FALSE(body->HasDivergedState());
+  EXPECT_NEAR(robot.GetJSBSimModel()->GetSimTime(), 3.0, 1e-9);
+}
+
 TEST(JSBSimPhysicsModel, TickEqualToJSBSimDtIsASingleJSBSimStep) {
   // 0.004 s is not exact as a 32-bit float: the tick arrives 1.9e-10 s longer
   // than the configured JSBSim step and must not cause a second, tiny step.
@@ -300,7 +438,7 @@ TEST(JSBSimPhysicsModel, LinearAccelerationUsesBodyForcePlusGravity) {
   model.StepPhysicsBody(kThreeMsNanos, body);
 
   const auto kin = robot.GetKinematics();
-  const auto* accelerations = robot.GetJSBSimModel()->GetAccelerations();
+  const auto accelerations = robot.GetJSBSimModel()->GetAccelerations();
   const projectairsim::Vector3 specific_force_body(
       accelerations->GetBodyAccel(1) *
           projectairsim::MathUtils::feets_to_meters,

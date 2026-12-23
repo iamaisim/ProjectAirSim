@@ -41,6 +41,10 @@ class JSBSimPhysicsBody : public BasePhysicsBody {
   bool IsLandingCollision();
   bool NeedsCollisionResponse(const Kinematics& next_kin);
 
+  // True once JSBSim produced a non-physical state. The body is then frozen
+  // at its last valid pose and JSBSim is no longer stepped.
+  bool HasDivergedState() const { return state_diverged_; }
+
  protected:
   friend class JSBSimPhysicsModel;
 
@@ -74,12 +78,17 @@ class JSBSimPhysicsBody : public BasePhysicsBody {
   Vector3 GetModelPosition();
   Vector3 GetModelCoordinates();
   void SetJSBSimAltitudeGrounded(float delta_altitude);
+  // Empty when JSBSim's state is usable, otherwise why it is not.
+  std::string CheckModelState() const;
+  void MarkStateDiverged(const std::string& reason);
+  Kinematics GetFrozenKinematics() const;
 
   Vector3d home_geopoint_ned_;
   Vector3 home_geopoint_;
   std::shared_ptr<JSBSim::FGFDMExec> model_;
   double jsbsim_dt_sec_ = kDefaultJSBSimDtSec;
   bool jsbsim_initialized_ = false;
+  bool state_diverged_ = false;
 };
 
 // -----------------------------------------------------------------------------
@@ -99,7 +108,7 @@ class JSBSimPhysicsModel {
                                         const Quaternion& orientation);
 
   Kinematics CalcNextKinematicsNoCollision(
-      TimeSec dt_sec, std::shared_ptr<JSBSimPhysicsBody>& fp_body);
+      TimeNano dt_nanos, std::shared_ptr<JSBSimPhysicsBody>& fp_body);
 
   Kinematics CalcNextKinematicsWithCollision(
       TimeSec dt_sec, std::shared_ptr<JSBSimPhysicsBody>& fp_body);

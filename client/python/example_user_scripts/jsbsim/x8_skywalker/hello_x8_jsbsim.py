@@ -86,6 +86,10 @@ def main(max_sim_time_sec: float) -> None:
 
         autopilot = X8Autopilot(drone, CONTROL_PERIOD_SEC)
         autopilot.set_controls(elevator=0.0, aileron=0.0, throttle=1.0)
+        # JSBSim applies its initial conditions on the first physics step; until
+        # then position/lat-geod-deg and position/long-gc-deg read 0. Advance
+        # one control period so the follower takes the launch point as origin.
+        world.continue_for_sim_time(CONTROL_PERIOD_NS)
         follower = WaypointFollower(autopilot, WAYPOINTS)
         iterations = int(max_sim_time_sec / CONTROL_PERIOD_SEC)
 

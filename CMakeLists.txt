@@ -166,7 +166,7 @@ message("Setting up [jsbsim] dependency as an external project...")
 # build Release as Release.
 
 # Fixed JSBSim version - do not change without explicit approval
-set(JSBSIM_FIXED_TAG "v1.1.12")
+set(JSBSIM_FIXED_TAG "v1.3.3")
 
 # JSBSim is configured with the single-config Ninja generator, so generator
 # expressions are not evaluated in CMAKE_ARGS. Select its build type while the
@@ -176,8 +176,15 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
 else()
     set(JSBSIM_BUILD_TYPE Release)
 endif()
-set(JSBSIM_SRC_DIR ${CMAKE_BINARY_DIR}/_deps/jsbsim/src/jsbsim-repo)
-set(JSBSIM_LIB_DIR ${CMAKE_BINARY_DIR}/_deps/jsbsim-install/lib)
+# Put the version in the clone/build and install folders. ExternalProject does
+# not re-clone when GIT_TAG changes (CMake 3.22 records tag='origin' in the
+# stamp it compares), so an existing build tree would keep the old JSBSim.
+# With versioned folders a tag change starts from fresh folders; the old ones
+# are no longer used and can be deleted.
+set(JSBSIM_DEPS_DIR ${CMAKE_BINARY_DIR}/_deps/jsbsim-${JSBSIM_FIXED_TAG})
+set(JSBSIM_INSTALL_DIR ${CMAKE_BINARY_DIR}/_deps/jsbsim-install-${JSBSIM_FIXED_TAG})
+set(JSBSIM_SRC_DIR ${JSBSIM_DEPS_DIR}/src/jsbsim-repo)
+set(JSBSIM_LIB_DIR ${JSBSIM_INSTALL_DIR}/lib)
 # Stage JSBSim headers in build directory (config-independent location)
 set(JSBSIM_STAGE_ROOT ${CMAKE_BINARY_DIR}/thirdparty/jsbsim)
 set(JSBSIM_INCLUDE_DIR ${JSBSIM_STAGE_ROOT}/include)
@@ -186,8 +193,9 @@ set(JSBSIM_PATCH_SCRIPT ${CMAKE_BINARY_DIR}/cmake/PatchJsbsim.cmake)
 
 # Fixed Rascal model version - update deliberately so packaged builds remain
 # reproducible even if the upstream default branch changes.
-set(RASCAL_MODEL_FIXED_COMMIT "e1a9eeacc8085e11df6bdb658c20f5e25b2fe53b")
-set(RASCAL_MODEL_SRC_DIR ${CMAKE_BINARY_DIR}/_deps/rascal-model/src/rascal-model)
+set(RASCAL_MODEL_FIXED_COMMIT "abca788e99ecaa5da855767fb0f70083bab8c5ca")
+set(RASCAL_MODEL_PREFIX ${CMAKE_BINARY_DIR}/_deps/rascal-model-${RASCAL_MODEL_FIXED_COMMIT})
+set(RASCAL_MODEL_SRC_DIR ${RASCAL_MODEL_PREFIX}/src/rascal-model)
 
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/cmake)
 file(WRITE ${JSBSIM_PATCH_SCRIPT} [=[
@@ -227,7 +235,9 @@ file(MAKE_DIRECTORY "${DST_MODELS_DIR}")
 foreach(UPSTREAM_MODEL_DIR IN ITEMS aircraft engine scripts systems)
     if(EXISTS "${UPSTREAM_SRC_DIR}/${UPSTREAM_MODEL_DIR}")
         file(COPY "${UPSTREAM_SRC_DIR}/${UPSTREAM_MODEL_DIR}"
-             DESTINATION "${DST_MODELS_DIR}")
+             DESTINATION "${DST_MODELS_DIR}"
+             PATTERN "F450" EXCLUDE
+             PATTERN "Test_F450_Launch.xml" EXCLUDE)
     endif()
 endforeach()
 
@@ -280,7 +290,7 @@ if(WIN32)
     set(JSBSIM_CXX_COMPILER ${CMAKE_CXX_COMPILER})
     set(JSBSIM_CXX_FLAGS "")
     set(JSBSIM_LINKER_FLAGS "")
-    set(JSBSIM_BIN_DIR ${CMAKE_BINARY_DIR}/_deps/jsbsim-install/bin)
+    set(JSBSIM_BIN_DIR ${JSBSIM_INSTALL_DIR}/bin)
     set(JSBSIM_SHARED_LIB ${JSBSIM_BIN_DIR}/JSBSim.dll)
     set(JSBSIM_IMPORT_LIB ${JSBSIM_LIB_DIR}/JSBSim.lib)
     set(JSBSIM_BYPRODUCTS ${JSBSIM_SHARED_LIB} ${JSBSIM_IMPORT_LIB})
@@ -327,7 +337,7 @@ set(JSBSIM_CMAKE_ARGS
     -DCMAKE_CXX_STANDARD_LIBRARIES:STRING=${JSBSIM_STANDARD_LIBRARIES}
     -DCMAKE_POSITION_INDEPENDENT_CODE=True
     -DCMAKE_BUILD_TYPE:STRING=${JSBSIM_BUILD_TYPE}
-    -DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_BINARY_DIR}/_deps/jsbsim-install
+    -DCMAKE_INSTALL_PREFIX:PATH=${JSBSIM_INSTALL_DIR}
     -DBUILD_SHARED_LIBS=${JSBSIM_BUILD_SHARED_LIBS}
     -DBUILD_PYTHON_MODULE=OFF
     -DBUILD_DOCS=OFF
@@ -336,11 +346,6 @@ set(JSBSIM_CMAKE_ARGS
     # Fix RPATH issue with Ninja generator
     -DCMAKE_BUILD_WITH_INSTALL_RPATH=TRUE
 )
-if(APPLE)
-    # Homebrew currently provides CMake 4, which no longer enables compatibility
-    # with the pre-3.5 policy version declared by the pinned JSBSim 1.1.12.
-    list(APPEND JSBSIM_CMAKE_ARGS -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
-endif()
 if(UNIX AND PROJECTAIRSIM_USE_UE_TOOLCHAIN)
     list(APPEND JSBSIM_CMAKE_ARGS
         -DCMAKE_TOOLCHAIN_FILE=${UNREAL_LINUX_TOOLCHAIN}
@@ -366,15 +371,15 @@ endif()
 ExternalProject_Add(jsbsim-repo
     GIT_REPOSITORY  https://github.com/JSBSim-Team/jsbsim
     GIT_TAG         ${JSBSIM_FIXED_TAG}
-    GIT_CONFIG      "advice.detachedHead=false"
-    PREFIX          ${CMAKE_BINARY_DIR}/_deps/jsbsim
+    GIT_CONFIG      "advice.detachedHead=false" "core.longpaths=true"
+    PREFIX          ${JSBSIM_DEPS_DIR}
     PATCH_COMMAND   ${JSBSIM_PATCH_COMMAND}
     BUILD_COMMAND   ${CMAKE_COMMAND} --build <BINARY_DIR> --config ${JSBSIM_BUILD_TYPE}
     # CMake may restart JSBSim's configure after compiler detection and lose
     # CMAKE_INSTALL_PREFIX from the cache. Supply it directly to the install
     # script so a non-admin build never falls back to Program Files.
     INSTALL_COMMAND ${CMAKE_COMMAND}
-        -DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_BINARY_DIR}/_deps/jsbsim-install
+        -DCMAKE_INSTALL_PREFIX:PATH=${JSBSIM_INSTALL_DIR}
         -DCMAKE_INSTALL_CONFIG_NAME:STRING=${JSBSIM_BUILD_TYPE}
         -P <BINARY_DIR>/cmake_install.cmake
     UPDATE_COMMAND  ""  # disable update step
@@ -383,7 +388,7 @@ ExternalProject_Add(jsbsim-repo
     # compiler-path normalization.
     CMAKE_CACHE_ARGS
         -DCMAKE_BUILD_TYPE:STRING=${JSBSIM_BUILD_TYPE}
-        -DCMAKE_INSTALL_PREFIX:PATH=${CMAKE_BINARY_DIR}/_deps/jsbsim-install
+        -DCMAKE_INSTALL_PREFIX:PATH=${JSBSIM_INSTALL_DIR}
         -DCMAKE_MSVC_RUNTIME_LIBRARY:STRING=MultiThreadedDLL
         -DBUILD_SHARED_LIBS:BOOL=${JSBSIM_BUILD_SHARED_LIBS}
         -DBUILD_PYTHON_MODULE:BOOL=OFF
@@ -398,7 +403,7 @@ ExternalProject_Add(rascal-model
     GIT_REPOSITORY    https://github.com/iamaisim/FlightGear-Rascal.git
     GIT_TAG           ${RASCAL_MODEL_FIXED_COMMIT}
     GIT_CONFIG        "advice.detachedHead=false"
-    PREFIX            ${CMAKE_BINARY_DIR}/_deps/rascal-model
+    PREFIX            ${RASCAL_MODEL_PREFIX}
     SOURCE_DIR        ${RASCAL_MODEL_SRC_DIR}
     CONFIGURE_COMMAND ""
     BUILD_COMMAND     ""
@@ -408,16 +413,18 @@ ExternalProject_Add(rascal-model
 )
 
 # Enforce fixed JSBSim version at configure time
-if(NOT JSBSIM_FIXED_TAG STREQUAL "v1.1.12")
+if(NOT JSBSIM_FIXED_TAG STREQUAL "v1.3.3")
     message(FATAL_ERROR "JSBSIM_FIXED_TAG has been modified to '${JSBSIM_FIXED_TAG}'. "
-                        "JSBSim version must remain at v1.1.12 for compatibility. "
+                        "JSBSim version must remain at v1.3.3 for compatibility. "
                         "Do not change this tag without explicit approval.")
 endif()
 
 set(JSBSIM_POST_INSTALL_COMMANDS
     COMMAND ${CMAKE_COMMAND} -E echo "Staging [jsbsim] headers to ${JSBSIM_STAGE_ROOT}/include"
+    # Replace, not merge: headers dropped by a newer JSBSim must not linger.
+    COMMAND ${CMAKE_COMMAND} -E remove_directory "${JSBSIM_STAGE_ROOT}/include"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${JSBSIM_STAGE_ROOT}/include"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_BINARY_DIR}/_deps/jsbsim-install/include/JSBSim" "${JSBSIM_STAGE_ROOT}/include"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${JSBSIM_INSTALL_DIR}/include/JSBSim" "${JSBSIM_STAGE_ROOT}/include"
     COMMAND ${CMAKE_COMMAND} -E echo "Copying [jsbsim] library to ${JSBSIM_CORESIM_DIR}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${JSBSIM_CORESIM_DIR}/lib/$<IF:$<CONFIG:Release>,Release,Debug>/"
     COMMAND ${CMAKE_COMMAND} -E copy "${JSBSIM_SHARED_LIB}" "${JSBSIM_CORESIM_DIR}/lib/$<IF:$<CONFIG:Release>,Release,Debug>/"

@@ -232,6 +232,10 @@ def run(a):
                 drone=RpcDrone(f'X8_{member_index+1}'); seed(drone,a.airspeed)
                 ap=StableX8Autopilot(drone,DT); ap.set_controls(elevator=0.,aileron=0.,throttle=1.)
                 autopilots.append(ap)
+            # JSBSim applies its initial conditions on the first physics step;
+            # until then lat/lon read 0. Step once so each follower takes its
+            # launch point as origin.
+            client.request({'method':root+'/ContinueForSimTime','params':{'delta_time':DT_NS,'wait_until_complete':True},'version':1.0})
             navigators=[
                 WaypointFollower(
                     autopilots[i],

@@ -8,7 +8,9 @@
 #include <atomic>
 #include <cmath>
 #include <limits>
+#include <exception>
 #include <memory>
+#include <thread>
 
 #include "actor_impl.hpp"
 #include "actuators/actuator_impl.hpp"
@@ -29,7 +31,15 @@
 #include "sensors/sensor_impl.hpp"
 
 // JSBSim include (requires RTTI, must be in .cpp not .hpp)
+// Windows headers define ERROR, which collides with JSBSim's LogLevel::ERROR.
+#ifdef _WIN32
+#pragma push_macro("ERROR")
+#undef ERROR
+#endif
 #include "FGFDMExec.h"
+#ifdef _WIN32
+#pragma pop_macro("ERROR")
+#endif
 
 namespace microsoft {
 namespace projectairsim {
@@ -905,14 +915,25 @@ void Robot::Impl::InitializeJSBSimModel(){
   model_->SetAircraftPath(SGPath(jsbsim_aircraft_path_));
   model_->SetEnginePath(SGPath(jsbsim_engine_path_));
   model_->SetSystemsPath(SGPath(jsbsim_systems_path_));
-  if (jsbsim_script_ != "") {
-    if (!model_->LoadScript(SGPath(jsbsim_script_))) {
+  bool loaded = false;
+  std::exception_ptr load_error;
+  std::thread loader([&]() {
+    try {
+      loaded = jsbsim_script_ != ""
+                   ? model_->LoadScript(SGPath(jsbsim_script_))
+                   : model_->LoadModel(jsbsim_model_);
+    } catch (...) {
+      load_error = std::current_exception();
+    }
+  });
+  loader.join();
+  if (load_error) std::rethrow_exception(load_error);
+  if (!loaded) {
+    if (jsbsim_script_ != "") {
       throw std::runtime_error("Failed to load JSBSim script");
     }
-  } else if (!model_->LoadModel(jsbsim_model_)) {
-    throw std::runtime_error("Failed to load JSBSim model '" +
-                             jsbsim_model_ + "' from root '" +
-                             jsbsim_root_path + "'");
+    throw std::runtime_error("Failed to load JSBSim model '" + jsbsim_model_ +
+                             "' from root '" + jsbsim_root_path + "'");
   }
 }
 

@@ -8,8 +8,16 @@
 #include "core_sim/math_utils.hpp"
 #include "gtest/gtest.h"
 #include "jsbsim_ground_callback.hpp"
+// Windows headers define ERROR, which collides with JSBSim's LogLevel::ERROR.
+#ifdef _WIN32
+#pragma push_macro("ERROR")
+#undef ERROR
+#endif
 #include "math/FGColumnVector3.h"
 #include "math/FGLocation.h"
+#ifdef _WIN32
+#pragma pop_macro("ERROR")
+#endif
 
 namespace projectairsim = microsoft::projectairsim;
 

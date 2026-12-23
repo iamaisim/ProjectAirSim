@@ -9,7 +9,15 @@
 #include "json.hpp"
 
 // JSBSim requires RTTI, so its headers must not be included from jsbsim_api.hpp.
+// Windows headers define ERROR, which collides with JSBSim's LogLevel::ERROR.
+#ifdef _WIN32
+#pragma push_macro("ERROR")
+#undef ERROR
+#endif
 #include "FGFDMExec.h"
+#ifdef _WIN32
+#pragma pop_macro("ERROR")
+#endif
 
 namespace microsoft {
 namespace projectairsim {

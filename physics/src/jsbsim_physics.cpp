@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "jsbsim_ground_callback.hpp"
@@ -19,6 +21,11 @@
 #include "core_sim/physics_common_utils.hpp"
 #include "core_sim/transforms/transform_utils.hpp"
 #include "core_sim/geodetic_converter.hpp"
+// Windows headers define ERROR, which collides with JSBSim's LogLevel::ERROR.
+#ifdef _WIN32
+#pragma push_macro("ERROR")
+#undef ERROR
+#endif
 #include "initialization/FGInitialCondition.h"
 #include "initialization/FGTrim.h"
 #include "FGFDMExec.h" // JSBSim
@@ -26,6 +33,9 @@
 #include "models/FGAuxiliary.h"
 #include "models/FGPropagate.h"
 #include "models/FGAccelerations.h"
+#ifdef _WIN32
+#pragma pop_macro("ERROR")
+#endif
 
 
 
@@ -35,6 +45,23 @@ namespace projectairsim {
 namespace {
 
 constexpr double kCommandActiveThreshold = 0.5;
+
+// Limits beyond which a JSBSim state is treated as diverged. They are far past
+// anything a flight model legitimately reaches (the deepest ocean trench is
+// about -36,000 ft; orbital speed is about 26,000 ft/s), so they only catch
+// states such as an airframe sinking through the ground or a blown-up solver.
+constexpr double kMinPlausibleAltitudeAslFt = -40000.0;
+constexpr double kMaxPlausibleSpeedFps = 100000.0;
+constexpr double kMaxPlausibleBodyRateRadps = 1000.0;
+
+bool AllFinite(const Kinematics& kinematics) {
+  return kinematics.pose.position.allFinite() &&
+         kinematics.pose.orientation.coeffs().allFinite() &&
+         kinematics.twist.linear.allFinite() &&
+         kinematics.twist.angular.allFinite() &&
+         kinematics.accels.linear.allFinite() &&
+         kinematics.accels.angular.allFinite();
+}
 
 Robot::TerrainElevationCallback BuildTerrainCallback(
     Robot sim_robot) {
@@ -185,7 +212,7 @@ void JSBSimPhysicsBody::InitializeJSBSim(){
 }
 
 void JSBSimPhysicsBody::SetJSBSimAltitudeGrounded(float delta_altitude){
-  auto* propagate = model_->GetPropagate();
+  auto propagate = model_->GetPropagate();
   auto terrain_elevation_val = propagate->GetTerrainElevation() + delta_altitude * MathUtils::meters_to_feets;
   propagate->SetTerrainElevation(terrain_elevation_val);
   auto altitude = propagate->GetAltitudeASLmeters();
@@ -200,7 +227,7 @@ void JSBSimPhysicsBody::SyncJSBSimStateToKinematics(
     return;
   }
 
-  auto* propagate = model_->GetPropagate();
+  auto propagate = model_->GetPropagate();
 
   const double model_north_m =
       static_cast<double>(kinematics.pose.position.x()) -
@@ -260,6 +287,57 @@ void JSBSimPhysicsBody::SyncJSBSimStateToKinematics(
 
   propagate->SetVState(vehicle_state);
   propagate->InitializeDerivatives();
+}
+
+std::string JSBSimPhysicsBody::CheckModelState() const {
+  auto propagate = model_->GetPropagate();
+  const auto& location = propagate->GetLocation();
+  const double latitude_deg = location.GetGeodLatitudeDeg();
+  const double longitude_deg = location.GetLongitudeDeg();
+  const double altitude_asl_ft = propagate->GetAltitudeASL();
+  const double speed_fps = propagate->GetVel().Magnitude();
+  const double body_rate_radps = propagate->GetPQR().Magnitude();
+
+  char reason[256] = {0};
+  if (!std::isfinite(latitude_deg) || !std::isfinite(longitude_deg) ||
+      std::abs(latitude_deg) > 90.0 || std::abs(longitude_deg) > 180.0) {
+    std::snprintf(reason, sizeof(reason), "invalid position lat=%g lon=%g",
+                  latitude_deg, longitude_deg);
+  } else if (!std::isfinite(altitude_asl_ft) ||
+             altitude_asl_ft < kMinPlausibleAltitudeAslFt) {
+    std::snprintf(reason, sizeof(reason),
+                  "altitude %g ft ASL (below the ground; check the model's "
+                  "<ground_reactions> contacts)",
+                  altitude_asl_ft);
+  } else if (!std::isfinite(speed_fps) || speed_fps > kMaxPlausibleSpeedFps) {
+    std::snprintf(reason, sizeof(reason), "speed %g ft/s", speed_fps);
+  } else if (!std::isfinite(body_rate_radps) ||
+             body_rate_radps > kMaxPlausibleBodyRateRadps) {
+    std::snprintf(reason, sizeof(reason), "body rate %g rad/s",
+                  body_rate_radps);
+  }
+  return reason;
+}
+
+void JSBSimPhysicsBody::MarkStateDiverged(const std::string& reason) {
+  if (state_diverged_) return;
+  state_diverged_ = true;
+  sim_robot_.GetLogger().LogError(
+      sim_robot_.GetID(),
+      "JSBSim model '%s' diverged at JSBSim time %.3f s: %s. The robot is "
+      "frozen at its last valid pose; reload the scene to reset it.",
+      model_->GetModelName().c_str(), model_->GetSimTime(), reason.c_str());
+}
+
+Kinematics JSBSimPhysicsBody::GetFrozenKinematics() const {
+  // kinematics_ holds the last state published for the robot, which passed
+  // the checks above.
+  Kinematics frozen = kinematics_;
+  frozen.twist.linear = Vector3::Zero();
+  frozen.twist.angular = Vector3::Zero();
+  frozen.accels.linear = Vector3::Zero();
+  frozen.accels.angular = Vector3::Zero();
+  return frozen;
 }
 
 void JSBSimPhysicsBody::CalculateExternalWrench() {
@@ -348,10 +426,20 @@ void JSBSimPhysicsModel::StepPhysicsBody(TimeNano dt_nanos,
 
     // Step 1 - Update physics body's data from robot's latest data
     fp_body->ReadRobotData();
+    if (fp_body->state_diverged_) {
+      fp_body->WriteRobotData(fp_body->GetFrozenKinematics());
+      return;
+    }
     fp_body->EnsureJSBSimInitialized();
 
     // Step 2 - Calculate kinematics
-    next_kin = CalcNextKinematicsNoCollision(dt_sec, fp_body);
+    next_kin = CalcNextKinematicsNoCollision(dt_nanos, fp_body);
+    if (fp_body->state_diverged_) {
+      // Publishing the diverged state would throw later in the scene tick
+      // (invalid geodetic position) and stop the whole scene.
+      fp_body->WriteRobotData(fp_body->GetFrozenKinematics());
+      return;
+    }
     
 
     // Step 3 - Calculate kinematics with collision response if needed
@@ -395,7 +483,7 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsGrounded(
 
 Vector3 JSBSimPhysicsBody::GetModelCoordinates(){ //TODO: use GeoPoint instead of Vector3
 //Get JSBSim geopoint
-  auto* propagate = model_->GetPropagate();
+  auto propagate = model_->GetPropagate();
   auto lat_deg = propagate->GetLocation().GetLatitudeDeg();
   auto lon_deg = propagate->GetLocation().GetLongitudeDeg();
   auto alt_mt = propagate->GetAltitudeASLmeters();
@@ -403,7 +491,7 @@ Vector3 JSBSimPhysicsBody::GetModelCoordinates(){ //TODO: use GeoPoint instead o
 }
 
 Vector3 JSBSimPhysicsBody::GetModelPosition() {
-  auto* propagate = model_->GetPropagate();
+  auto propagate = model_->GetPropagate();
 
   GeodeticConverter converter(home_geopoint_[0], home_geopoint_[1],
                               home_geopoint_[2]);
@@ -420,7 +508,7 @@ Vector3 JSBSimPhysicsBody::GetModelPosition() {
 }
 
 Quaternion JSBSimPhysicsBody::GetModelOrientation() {
-  auto* propagate = model_->GetPropagate();
+  auto propagate = model_->GetPropagate();
   double roll = propagate->GetEuler(1);
   double pitch = propagate->GetEuler(2);
   double yaw = propagate->GetEuler(3);
@@ -428,7 +516,7 @@ Quaternion JSBSimPhysicsBody::GetModelOrientation() {
 }
 
 Vector3 JSBSimPhysicsBody::GetModelLinearVelocity() {
-  auto* propagate = model_->GetPropagate();
+  auto propagate = model_->GetPropagate();
   double n = propagate->GetVel(1) * MathUtils::feets_to_meters; //TODO: replace for a FeetsToMeters method
   double e = propagate->GetVel(2) * MathUtils::feets_to_meters;
   double d = propagate->GetVel(3) * MathUtils::feets_to_meters;
@@ -437,7 +525,7 @@ Vector3 JSBSimPhysicsBody::GetModelLinearVelocity() {
 
 //Body Frame
 Vector3 JSBSimPhysicsBody::GetModelAngularVelocity() {
-  auto* propagate = model_->GetPropagate();
+  auto propagate = model_->GetPropagate();
   double p = propagate->GetPQR(1);
   double q = propagate->GetPQR(2);
   double r = propagate->GetPQR(3);
@@ -451,7 +539,7 @@ Vector3 JSBSimPhysicsBody::GetModelAngularVelocity() {
 // GetUVWdot() cannot be used here because it also contains rotating-frame
 // terms, which would inject omega-cross-velocity errors into the IMU.
 Vector3 JSBSimPhysicsBody::GetModelLinearAcceleration() {
-  auto* accel = model_->GetAccelerations();
+  auto accel = model_->GetAccelerations();
 
   const Vector3 specific_force_body(
       accel->GetBodyAccel(1) * MathUtils::feets_to_meters,
@@ -466,7 +554,7 @@ Vector3 JSBSimPhysicsBody::GetModelLinearAcceleration() {
 
 //Body Frame
 Vector3 JSBSimPhysicsBody::GetModelAngularAcceleration() {
-  auto* accel = model_->GetAccelerations();
+  auto accel = model_->GetAccelerations();
   double pdot = accel->GetPQRdot(1);
   double qdot = accel->GetPQRdot(2);
   double rdot = accel->GetPQRdot(3);
@@ -489,33 +577,53 @@ Kinematics JSBSimPhysicsBody::GetKinematicsFromModel() {
 }
 
 Kinematics JSBSimPhysicsModel::CalcNextKinematicsNoCollision(
-    TimeSec dt_sec, std::shared_ptr<JSBSimPhysicsBody>& fp_body) {
-  // Advance JSBSim by exactly one Project AirSim physics interval. Treat the
-  // configured JSBSim dt as the maximum integration substep. The previous
+    TimeNano dt_nanos, std::shared_ptr<JSBSimPhysicsBody>& fp_body) {
+  // Advance JSBSim by exactly one Project AirSim physics interval, split into
+  // equal substeps no longer than the configured JSBSim dt. The previous
   // residual-time accumulator published an unchanged state whenever the PAS
   // tick was shorter than jsbsim_dt_sec_, followed by a full-step jump.
   //
-  // The tick is split into equal substeps instead of full steps plus a
-  // remainder. dt_sec is a 32-bit float, so a tick that is meant to equal the
-  // JSBSim step can be slightly longer than it (0.004 s arrives as
-  // 0.00400000019 s). Taking the remainder as a step of its own made JSBSim
-  // run a second step of about 0.2 ns after every tick. JSBSim's ground
-  // friction solver does not hold through such a step, and a vehicle standing
-  // on the ground slowly turned and slid.
-  constexpr double kSubstepCountTolerance = 1e-6;
-  const double tick_sec = dt_sec;
-  if (tick_sec > 0.0) {
-    const int substeps = std::max(
-        1, static_cast<int>(std::ceil(tick_sec / fp_body->jsbsim_dt_sec_ -
-                                      kSubstepCountTolerance)));
-    fp_body->model_->Setdt(tick_sec / substeps);
-    for (int i = 0; i < substeps; ++i) {
-      fp_body->model_->Run();
-    }
+  // Work from the integer tick, not TimeSec: TimeSec is a float, so a 3 ms
+  // tick becomes 0.0030000000261 s, and splitting that against a 0.003 s
+  // JSBSim dt added a ~3e-11 s step after every full one. JSBSim's ground
+  // friction solver scales with 1/dt, so that step demanded friction at the
+  // static limit, flipping sign every tick: vehicles resting on contacts
+  // rocked, flipped or diverged. Equal substeps also keep JSBSim's multistep
+  // integrators at a constant dt.
+  if (dt_nanos <= 0) {
+    return fp_body->GetKinematicsFromModel();
   }
-  fp_body->model_->Setdt(fp_body->jsbsim_dt_sec_);
 
-  return fp_body->GetKinematicsFromModel();
+  const double total_sec = static_cast<double>(dt_nanos) * 1e-9;
+  const double max_step_sec = fp_body->jsbsim_dt_sec_;
+  // Ticks that are a multiple of the JSBSim dt must not gain an extra substep
+  // from rounding in the division.
+  constexpr double kSubstepRoundingTolerance = 1e-6;
+  int substeps = 1;
+  if (max_step_sec > 0.0) {
+    substeps = std::max(
+        1, static_cast<int>(std::ceil(total_sec / max_step_sec -
+                                      kSubstepRoundingTolerance)));
+  }
+
+  fp_body->model_->Setdt(total_sec / substeps);
+  for (int substep = 0; substep < substeps; ++substep) {
+    fp_body->model_->Run();
+  }
+  fp_body->model_->Setdt(max_step_sec);
+
+  const std::string invalid_reason = fp_body->CheckModelState();
+  if (!invalid_reason.empty()) {
+    fp_body->MarkStateDiverged(invalid_reason);
+    return fp_body->GetFrozenKinematics();
+  }
+
+  Kinematics next_kin = fp_body->GetKinematicsFromModel();
+  if (!AllFinite(next_kin)) {
+    fp_body->MarkStateDiverged("non-finite kinematics");
+    return fp_body->GetFrozenKinematics();
+  }
+  return next_kin;
 }
 
 // TO-DO: this is a copy-paste from fast physics. Extract as a common collision reaction 

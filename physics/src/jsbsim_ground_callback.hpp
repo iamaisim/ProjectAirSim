@@ -10,8 +10,16 @@
 #include "core_sim/actor/robot.hpp"
 #include "core_sim/earth_utils.hpp"
 #include "core_sim/geodetic_converter.hpp"
+// Windows headers define ERROR, which collides with JSBSim's LogLevel::ERROR.
+#ifdef _WIN32
+#pragma push_macro("ERROR")
+#undef ERROR
+#endif
 #include "FGJSBBase.h"
 #include "input_output/FGGroundCallback.h"
+#ifdef _WIN32
+#pragma pop_macro("ERROR")
+#endif
 
 namespace microsoft {
 namespace projectairsim {

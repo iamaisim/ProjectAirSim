@@ -340,8 +340,9 @@ tools, including JSBSim-compatible aircraft definitions. Those components and
 assets remain under their respective licenses.
 
 Before redistributing or extending an integration, review
-[Project AirSim license information](docs/license.md), `NOTICE.txt`, and the
-licenses under `thirdparty/Licenses/`.
+[Project AirSim license information](docs/license.md) and the notices and
+licenses under `thirdparty/Licenses/`. The Python client also ships its own
+[third-party notices](client/python/projectairsim/NOTICE-Python.txt).
 
 Project AirSim supports JSBSim as one of its options for aircraft flight dynamics.
 See Berndt et al. (2026), [*JSBSim, An Open Source Flight Dynamics Software Library*](https://doi.org/10.21105/joss.11129),

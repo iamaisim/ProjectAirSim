@@ -87,9 +87,35 @@ Vignette, motion blur and temporal anti-aliasing are disabled for tile captures.
 
 Rendered tiles are cached on disk and served from the cache on later requests. After changing camera, exposure or level settings, delete the cache folder (default `<ProjectSavedDir>/Tiles`) or set `bServeCachedTiles = false`, which re-renders every request and overwrites the cached PNG. Invalid requests (non-numeric or out-of-range `z/x/y`) return an error instead of a tile.
 
+## Enabling the tile server from the scene config
+
+Instead of placing the actors by hand, a scene can ask for the tile server:
+
+```jsonc
+"tile-server": {
+    "enabled": true,  // default false
+    "port": 8080      // 1-65535, default 8080
+}
+```
+
+When the scene loads, Project AirSim:
+
+1. Clears its own tile cache (`<ProjectSavedDir>/PASTileServer`), so tiles of a previously loaded scene are never served. The actors' default `Tiles` folder is not touched.
+2. Reuses the first `TileCameraActor` and `TileHttpServerActor` already in the level, or spawns them. Repeated loads do not create duplicates.
+3. Sets the camera's `OriginLat`/`OriginLon` from `home-geo-point`, links the camera to the server, enables on-demand rendering, points the server at the cache above and sets `Port`.
+4. Starts the server. If the port is already in use, the scene still loads without tiles and the reason is logged (`LogPASTileService`) and available to plugins through `UPASTileServiceSubsystem::GetStatus()`.
+
+On unload, the server is stopped and the actors it spawned are destroyed. Level-placed actors are kept and get their own settings back; a level-placed server that was running before the scene is started again on its own port. The server only accepts connections from the same machine (`localhost`). An invalid port in the scene config is rejected when the scene is loaded.
+
+The port is set only through this key; there is no command-line override.
+
+Once a port has served tiles, Unreal keeps listening on it until the process exits, because its HTTP server cannot release a port. After the scene turns tiles off or moves them to another port, the old port answers `503 Service Unavailable`, and no other program can use it until Unreal is restarted.
+
+AirSim Studio writes this key from **Scene settings > QGroundControl map**. Tiles are turned on when the scene goes from no PX4 vehicle to at least one, and off when the last PX4 vehicle is removed; other vehicle changes keep the user's choice. The Studio scene runner requests one tile after the scene loads and reports the custom map URL, or why the server is not answering.
+
 ## Using the tiles in QGroundControl
 
-1. Set `OriginLat`/`OriginLon` on the `TileCameraActor` to the scene's `home-geo-point`.
+1. Set `OriginLat`/`OriginLon` on the `TileCameraActor` to the scene's `home-geo-point` (done automatically with the `tile-server` scene key).
 2. Start play with the server in on-demand render mode.
 3. In QGroundControl, add a custom map provider with the URL `http://127.0.0.1:<Port>/tiles/{z}/{x}/{y}.png` and select it as the map.
 

@@ -72,21 +72,25 @@ The normal source build packages the model and its engine/system files under
 
 | Path under `rascal110/` | Purpose |
 | ---- | ------- |
-| `hello_rascal110_px4.py` | Loads the scene and holds the simulator connection for PX4 |
+| `hello_rascal_px4.py` | Loads the scene and flies a PX4 mission: runway takeoff, one waypoint, and landing |
 | `sim_config/scene_rascal110_px4_sitl.jsonc` | Rascal scene configuration |
 | `sim_config/robot_rascal110_px4_sitl.jsonc` | JSBSim model paths, actuator mapping, and PX4 settings |
-| `run_px4_rascal_takeoff.py` | Windows/WSL2 helper that starts PX4 and commands a takeoff |
 
-Start the simulation server and a matching PX4 SITL instance using the
-`rascal-electric` airframe, then load the scene from the repository root:
+Start the simulation server and PX4 SITL with the `rascal-electric` airframe
+(`PX4_SIM_MODEL=rascal-electric`), then run from the repository root:
 
 ```bash
-python client/python/example_user_scripts/jsbsim/rascal110/hello_rascal110_px4.py
+pip install pymavlink
+python client/python/example_user_scripts/jsbsim/rascal110/hello_rascal_px4.py
 ```
 
-The loader keeps the connection open; it does not command a takeoff. Use a
-GCS or the supplied takeoff helper. Review the helper's `--help` and set its
-`--distro`, `--px4-repo`, and `--windows-host` for your own WSL2 setup.
+The script shows the chase camera and flies the plane out to a waypoint and
+back to a straight-in landing near the start. Project AirSim's takeoff and land
+APIs are written for multirotors, so the script flies the plane through a PX4
+mission sent with pymavlink to PX4's ground-station link (UDP 18570 for PX4
+instance 0). For PX4 in WSL2, pass `--mavlink udpout:<WSL IP>:18570` and set
+`local-host-ip` and `control-ip-address` in the robot config as its comments
+describe.
 See [PX4 SITL setup](../controllers/px4/px4_sitl.md) for networking and connection settings.
 
 ## X-configuration quadrotor with PX4 SITL

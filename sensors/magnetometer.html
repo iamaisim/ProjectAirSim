@@ -176,9 +176,9 @@ vehicle’s position. Noise, bias and scale are then applied.</p>
 <span class="w">  </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"parent-link"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Frame"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"ref-source"</span><span class="p">:</span><span class="w"> </span><span class="s2">"wmm-table"</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"noise-sigma"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.005</span><span class="p">,</span><span class="w"> </span><span class="mf">0.005</span><span class="p">,</span><span class="w"> </span><span class="mf">0.005</span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"noise-sigma"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0.005 0.005 0.005"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"scale-factor"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"noise-bias"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">]</span>
+<span class="w">  </span><span class="nt">"noise-bias"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0.0 0.0 0.0"</span>
 <span class="p">}</span>
 </pre></div>
 </div>
@@ -198,7 +198,7 @@ vehicle’s position. Noise, bias and scale are then applied.</p>
 <td><p>Reference model for the magnetic field. See below.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">noise-sigma</span></code></p></td>
-<td><p>[float, float, float]</p></td>
+<td><p>string, <code class="docutils literal notranslate"><span class="pre">&quot;x</span> <span class="pre">y</span> <span class="pre">z&quot;</span></code></p></td>
 <td><p>Standard deviation of the noise on each axis, in gauss.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">scale-factor</span></code></p></td>
@@ -206,7 +206,7 @@ vehicle’s position. Noise, bias and scale are then applied.</p>
 <td><p>Scale applied to the field.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">noise-bias</span></code></p></td>
-<td><p>[float, float, float]</p></td>
+<td><p>string, <code class="docutils literal notranslate"><span class="pre">&quot;x</span> <span class="pre">y</span> <span class="pre">z&quot;</span></code></p></td>
 <td><p>Range of the random constant bias on each axis, in gauss.</p></td>
 </tr>
 </tbody>

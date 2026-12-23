@@ -14,9 +14,9 @@ vehicle's position. Noise, bias and scale are then applied.
   "enabled": true,
   "parent-link": "Frame",
   "ref-source": "wmm-table",
-  "noise-sigma": [0.005, 0.005, 0.005],
+  "noise-sigma": "0.005 0.005 0.005",
   "scale-factor": 1.0,
-  "noise-bias": [0.0, 0.0, 0.0]
+  "noise-bias": "0.0 0.0 0.0"
 }
 ```
 
@@ -25,9 +25,9 @@ vehicle's position. Noise, bias and scale are then applied.
 | Parameter | Value | Description |
 | --------- | ----- | ----------- |
 | `ref-source` | `wmm-table` (default), `dipole`, `constant` | Reference model for the magnetic field. See below. |
-| `noise-sigma` | [float, float, float] | Standard deviation of the noise on each axis, in gauss. |
+| `noise-sigma` | string, `"x y z"` | Standard deviation of the noise on each axis, in gauss. |
 | `scale-factor` | float | Scale applied to the field. |
-| `noise-bias` | [float, float, float] | Range of the random constant bias on each axis, in gauss. |
+| `noise-bias` | string, `"x y z"` | Range of the random constant bias on each axis, in gauss. |
 
 ### Reference models
 

@@ -288,8 +288,8 @@ The normal source build packages the model and its engine/system files under
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hello_rascal110_px4.py</span></code></p></td>
-<td><p>Loads the scene and holds the simulator connection for PX4</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">hello_rascal_px4.py</span></code></p></td>
+<td><p>Loads the scene and flies a PX4 mission: runway takeoff, one waypoint, and landing</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sim_config/scene_rascal110_px4_sitl.jsonc</span></code></p></td>
 <td><p>Rascal scene configuration</p></td>
@@ -297,19 +297,21 @@ The normal source build packages the model and its engine/system files under
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sim_config/robot_rascal110_px4_sitl.jsonc</span></code></p></td>
 <td><p>JSBSim model paths, actuator mapping, and PX4 settings</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">run_px4_rascal_takeoff.py</span></code></p></td>
-<td><p>Windows/WSL2 helper that starts PX4 and commands a takeoff</p></td>
-</tr>
 </tbody>
 </table>
-<p>Start the simulation server and a matching PX4 SITL instance using the
-<code class="docutils literal notranslate"><span class="pre">rascal-electric</span></code> airframe, then load the scene from the repository root:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>client/python/example_user_scripts/jsbsim/rascal110/hello_rascal110_px4.py
+<p>Start the simulation server and PX4 SITL with the <code class="docutils literal notranslate"><span class="pre">rascal-electric</span></code> airframe
+(<code class="docutils literal notranslate"><span class="pre">PX4_SIM_MODEL=rascal-electric</span></code>), then run from the repository root:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>pymavlink
+python<span class="w"> </span>client/python/example_user_scripts/jsbsim/rascal110/hello_rascal_px4.py
 </pre></div>
 </div>
-<p>The loader keeps the connection open; it does not command a takeoff. Use a
-GCS or the supplied takeoff helper. Review the helper’s <code class="docutils literal notranslate"><span class="pre">--help</span></code> and set its
-<code class="docutils literal notranslate"><span class="pre">--distro</span></code>, <code class="docutils literal notranslate"><span class="pre">--px4-repo</span></code>, and <code class="docutils literal notranslate"><span class="pre">--windows-host</span></code> for your own WSL2 setup.
+<p>The script shows the chase camera and flies the plane out to a waypoint and
+back to a straight-in landing near the start. Project AirSim’s takeoff and land
+APIs are written for multirotors, so the script flies the plane through a PX4
+mission sent with pymavlink to PX4’s ground-station link (UDP 18570 for PX4
+instance 0). For PX4 in WSL2, pass <code class="docutils literal notranslate"><span class="pre">--mavlink</span> <span class="pre">udpout:&lt;WSL</span> <span class="pre">IP&gt;:18570</span></code> and set
+<code class="docutils literal notranslate"><span class="pre">local-host-ip</span></code> and <code class="docutils literal notranslate"><span class="pre">control-ip-address</span></code> in the robot config as its comments
+describe.
 See <a class="reference internal" href="../controllers/px4/px4_sitl.html"><span class="std std-doc">PX4 SITL setup</span></a> for networking and connection settings.</p>
 </section>
 <section id="x-configuration-quadrotor-with-px4-sitl">

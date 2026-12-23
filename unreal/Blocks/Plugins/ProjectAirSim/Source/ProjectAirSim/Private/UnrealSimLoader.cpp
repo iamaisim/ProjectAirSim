@@ -15,6 +15,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "ProjectAirSim.h"
 #include "PASSceneConnector.h"
+#include "PASTileService.h"
 #include "UnrealHelpers.h"
 #include "UnrealLogger.h"
 #include "UnrealScene.h"
@@ -437,6 +438,14 @@ void AUnrealSimLoader::LoadUnrealScene() {
           }
         }
 
+        if (auto* TileService =
+                UnrealWorld->GetSubsystem<UPASTileServiceSubsystem>()) {
+          const auto& Tiles = Scene.GetTileServerSettings();
+          const auto& Home = Scene.GetHomeGeoPoint().geo_point;
+          TileService->ApplySceneSettings(Tiles.enabled, Tiles.port,
+                                          Home.latitude, Home.longitude);
+        }
+
         {
           if (Scene.IsSimTopicCallbackEnabled()) {
             // Create a SimTopicData actor to expose published topics to Unreal
@@ -511,6 +520,12 @@ void AUnrealSimLoader::UnloadUnrealScene() {
           GISRenderer->UnloadAllProcMeshActors();
           GISRenderer->Destroy();
           GISRenderer = nullptr;
+        }
+
+        if (auto* TileService =
+                UnrealWorld ? UnrealWorld->GetSubsystem<UPASTileServiceSubsystem>()
+                            : nullptr) {
+          TileService->UnloadScene();
         }
 
         // Destroy UnrealSimTopicData actor if it exists

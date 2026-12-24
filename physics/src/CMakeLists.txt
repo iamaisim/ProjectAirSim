@@ -26,6 +26,7 @@ add_library(
     matlab_physics.cpp
     jsbsim_physics.cpp
     jsbsim_ground_callback.cpp
+    vehicle_collision.cpp
 )
 
 set_target_properties(${TARGET_NAME} PROPERTIES

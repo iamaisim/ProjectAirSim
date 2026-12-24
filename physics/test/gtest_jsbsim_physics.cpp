@@ -4,6 +4,8 @@
 // Tests for JSBSim physics.
 
 #include "jsbsim_physics.hpp"
+#include "fast_physics.hpp"
+#include "vehicle_collision.hpp"
 
 #include <cmath>
 #include <limits>
@@ -594,4 +596,352 @@ TEST(JSBSimPhysicsModel, CollisionOverrideSyncsNextNoCollisionStep) {
               0.05f);
   EXPECT_NEAR(no_collision_kin.pose.position.z(), collision_kin.pose.position.z(),
               0.05f);
+}
+
+namespace {
+
+// Wall facing -X, hit at the given offset from the vehicle's position.
+projectairsim::CollisionInfo MakeWallCollision(
+    const projectairsim::Vector3& position,
+    const projectairsim::Vector3& contact_offset) {
+  return projectairsim::CollisionInfo(true, {-1.0f, 0.0f, 0.0f},
+                                      position + contact_offset, position,
+                                      0.0f, 0, "wall", 0);
+}
+
+const projectairsim::Vector3 kAirbornePosition(0.0f, 0.0f, -100.0f);
+
+}  // namespace
+
+TEST(JSBSimPhysicsModel, PostCollisionVelocityIsKeptByNextJSBSimStep) {
+  auto robot = MakeJSBSimRobot("post_collision_velocity");
+  robot.SetStartLanded(false);
+  // Yawed and rolled so a frame mix-up in the state sync is visible.
+  const auto orientation =
+      projectairsim::TransformUtils::ToQuaternion(0.2f, 0.1f, 0.7f);
+  robot.UpdateKinematics(
+      MakeKinematics(kAirbornePosition, orientation, {10.0f, 0.0f, 0.0f}));
+  robot.UpdateEnvironment();  // JSBSim starts from this geo point
+  robot.UpdateCollisionInfo(
+      MakeWallCollision(kAirbornePosition, {1.0f, 0.0f, 0.0f}));
+
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  const auto bounced = robot.GetKinematics();
+  ASSERT_LT(bounced.twist.linear.x(), 0.0f);
+
+  robot.UpdateCollisionInfo(projectairsim::CollisionInfo());
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  const auto next = robot.GetKinematics();
+
+  // One 3 ms step of gravity and aerodynamics changes velocity by well under
+  // 0.5 m/s; reverting to the pre-collision state would change it by > 10 m/s.
+  EXPECT_LT((next.twist.linear - bounced.twist.linear).norm(), 0.5f);
+  EXPECT_LT((next.twist.angular - bounced.twist.angular).norm(), 0.1f);
+  EXPECT_LT(next.pose.position.x(), bounced.pose.position.x());
+}
+
+TEST(JSBSimPhysicsModel, WallCollisionRespondsAfterStartingLanded) {
+  auto robot = MakeJSBSimRobot("wall_after_start_landed");
+  robot.SetStartLanded(true);
+  robot.UpdateKinematics(MakeKinematics(
+      kAirbornePosition,
+      projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f, 0.0f),
+      {10.0f, 0.0f, 0.0f}));
+  robot.UpdateEnvironment();  // JSBSim starts from this geo point
+  robot.UpdateCollisionInfo(
+      MakeWallCollision(kAirbornePosition, {1.0f, 0.0f, 0.0f}));
+
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+  model.StepPhysicsBody(kThreeMsNanos, body);
+
+  EXPECT_LT(robot.GetKinematics().twist.linear.x(), 0.0f);
+}
+
+TEST(JSBSimPhysicsModel, OffCenterCollisionUsesJSBSimMassProperties) {
+  auto robot = MakeJSBSimRobot("off_center_collision");
+  robot.SetStartLanded(false);
+  // Facing +Y and sliding towards +X: the wall hits the nose from the side, so
+  // the contact arm differs between world and body frames.
+  constexpr float kHalfPi = 1.5707963f;
+  robot.UpdateKinematics(MakeKinematics(
+      kAirbornePosition,
+      projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f, kHalfPi),
+      {10.0f, 0.0f, 0.0f}));
+  robot.UpdateEnvironment();  // JSBSim starts from this geo point
+  robot.UpdateCollisionInfo(
+      MakeWallCollision(kAirbornePosition, {0.0f, 5.0f, 0.0f}));
+
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  const auto kin = robot.GetKinematics();
+
+  // Normal impulse on the nose towards -X: the nose swings from +Y to -X,
+  // a positive yaw rate in NED. The contact point must bounce at
+  // restitution * approach speed (0.1 * 10 m/s).
+  EXPECT_GT(kin.twist.angular.z(), 0.1f);
+  EXPECT_LT(kin.twist.angular.norm(), 5.0f);
+  const auto contact_velocity =
+      kin.twist.linear +
+      projectairsim::PhysicsUtils::TransformVectorToWorldFrame(
+          kin.twist.angular.cross(projectairsim::Vector3(5.0f, 0.0f, 0.0f)),
+          kin.pose.orientation);
+  EXPECT_NEAR(contact_velocity.x(), -1.0f, 0.05f);
+
+  robot.UpdateCollisionInfo(projectairsim::CollisionInfo());
+  for (int tick = 0; tick < 100; ++tick) {
+    model.StepPhysicsBody(kThreeMsNanos, body);
+  }
+  EXPECT_FALSE(body->HasDivergedState());
+}
+
+TEST(JSBSimPhysicsModel, FrictionDoesNotScaleWithVehicleMass) {
+  auto robot = MakeJSBSimRobot("collision_friction");
+  robot.SetStartLanded(false);
+  robot.UpdateKinematics(MakeKinematics(
+      kAirbornePosition,
+      projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f, 0.0f),
+      {10.0f, 4.0f, 0.0f}));
+  robot.UpdateEnvironment();  // JSBSim starts from this geo point
+  // Contact at the CG: friction acts on linear velocity only.
+  robot.UpdateCollisionInfo(
+      MakeWallCollision(kAirbornePosition, {0.0f, 0.0f, 0.0f}));
+
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+  model.StepPhysicsBody(kThreeMsNanos, body);
+
+  const auto kin = robot.GetKinematics();
+  EXPECT_NEAR(kin.twist.linear.x(), -1.0f, 1e-3f);  // restitution 0.1
+  EXPECT_NEAR(kin.twist.linear.y(), 2.0f, 1e-3f);   // friction 0.5
+}
+
+TEST(JSBSimPhysicsModel, OnlySteepSurfacesNeedAResponseWhileOnTheGround) {
+  // Standing on the ground, so JSBSim's contacts carry the vehicle.
+  auto make_grounded_body = [](projectairsim::Robot& robot,
+                               projectairsim::JSBSimPhysicsModel& model) {
+    const double ground_asl_m = static_cast<double>(
+        robot.GetEnvironment().home_geo_point.geo_point.altitude);
+    robot.SetCallbackTerrainElevationUpdated(
+        [=](double, double) { return ground_asl_m; });
+    robot.UpdateKinematics(MakeKinematics(
+        {0.0f, 0.0f, -0.32f},
+        projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f, 0.0f),
+        projectairsim::Vector3::Zero()));
+    robot.UpdateEnvironment();
+    robot.SetStartLanded(true);
+    auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+    for (int tick = 0; tick < 500; ++tick) {
+      model.StepPhysicsBody(kThreeMsNanos, body);
+    }
+    return body;
+  };
+  auto robot = MakeJSBSimRobot("grounded_slope", "quadrotor_x");
+  projectairsim::JSBSimPhysicsModel model;
+  auto body = make_grounded_body(robot, model);
+
+  auto is_landing = [&](const projectairsim::Vector3& normal) {
+    const auto position = robot.GetKinematics().pose.position;
+    robot.UpdateCollisionInfo(projectairsim::CollisionInfo(
+        true, normal, position, position, 0.0f, 0, "surface", 0));
+    body->ReadRobotData();
+    return body->IsLandingCollision();
+  };
+  EXPECT_TRUE(is_landing({0.0f, 0.0f, -1.0f}));
+  EXPECT_TRUE(is_landing({-0.342f, 0.0f, -0.940f}));   // 20 deg slope
+  EXPECT_FALSE(is_landing({-0.940f, 0.0f, -0.342f}));  // 70 deg slope
+  EXPECT_FALSE(is_landing({-1.0f, 0.0f, 0.0f}));       // wall
+}
+
+TEST(JSBSimPhysicsModel, OffCenterCollisionDoesNotHoldVehicleInPlace) {
+  auto robot = MakeJSBSimRobot("off_center_persistent_contact");
+  robot.SetStartLanded(false);
+  robot.UpdateKinematics(MakeKinematics(
+      kAirbornePosition,
+      projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f, 0.0f),
+      {5.0f, 0.0f, 0.0f}));
+  robot.UpdateEnvironment();
+
+  auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+  projectairsim::JSBSimPhysicsModel model;
+
+  // The wall hits a wing tip, and Unreal keeps reporting the contact. The mesh
+  // is reported 0.2 m higher than the vehicle, as when clamped to the ground.
+  const projectairsim::Vector3 mesh_position =
+      kAirbornePosition + projectairsim::Vector3(0.0f, 0.0f, -0.2f);
+  robot.UpdateCollisionInfo(
+      MakeWallCollision(mesh_position, {0.5f, 4.0f, 0.0f}));
+  model.StepPhysicsBody(kThreeMsNanos, body);
+  const auto hit = robot.GetKinematics();
+  EXPECT_NEAR(hit.pose.position.z(), kAirbornePosition.z(), 0.01f);
+  ASSERT_GT(std::abs(hit.twist.angular.z()), 0.1f);
+  // The CG still moves towards the wall: only the contact point bounced.
+  ASSERT_GT(hit.twist.linear.x(), 0.0f);
+
+  for (int tick = 0; tick < 100; ++tick) {
+    model.StepPhysicsBody(kThreeMsNanos, body);
+  }
+  const auto later = robot.GetKinematics();
+  const auto yaw_change =
+      projectairsim::TransformUtils::ToRPY(later.pose.orientation).z() -
+      projectairsim::TransformUtils::ToRPY(hit.pose.orientation).z();
+  EXPECT_GT(yaw_change * hit.twist.angular.z(), 0.0f);
+  EXPECT_GT(std::abs(yaw_change), 0.05f);
+  // Free to fall
+  EXPECT_GT(later.twist.linear.z(), 1.0f);
+}
+
+TEST(JSBSimPhysicsModel, FlatSurfaceIsLeftToJSBSimOnlyIfItIsItsGround) {
+  // Hits a flat surface at the given height while sinking at 5 m/s. Returns
+  // the resulting down velocity.
+  auto hit_flat_surface = [](const std::string& jsbsim_model, float height) {
+    auto robot = MakeJSBSimRobot("flat_surface_" + jsbsim_model, jsbsim_model);
+    robot.SetStartLanded(false);
+    const projectairsim::Vector3 position(0.0f, 0.0f, -height - 0.1f);
+    robot.UpdateKinematics(MakeKinematics(
+        position, projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f, 0.0f),
+        {0.0f, 0.0f, 5.0f}));
+    robot.UpdateEnvironment();
+    robot.UpdateCollisionInfo(projectairsim::CollisionInfo(
+        true, {0.0f, 0.0f, -1.0f}, {0.0f, 0.0f, -height}, position, 0.0f, 0,
+        "surface", 0));
+    auto body = std::make_shared<projectairsim::JSBSimPhysicsBody>(robot);
+    projectairsim::JSBSimPhysicsModel model;
+    model.StepPhysicsBody(kThreeMsNanos, body);
+    return robot.GetKinematics().twist.linear.z();
+  };
+  // x8 has no contacts, quadrotor_x stands on them
+  EXPECT_LT(hit_flat_surface("x8", 0.0f), 0.0f);
+  EXPECT_LT(hit_flat_surface("quadrotor_x", 20.0f), 0.0f);  // a roof
+  EXPECT_GT(hit_flat_surface("quadrotor_x", 0.0f), 0.0f);
+}
+
+namespace {
+
+// Two vehicles in mid-air, stepped by their own physics
+struct VehiclePair {
+  VehiclePair(bool second_is_jsbsim, const projectairsim::Vector3& velocity_1,
+              const projectairsim::Vector3& velocity_2)
+      : first(MakeRobot("first", true, position_1, velocity_1)),
+        second(MakeRobot("second", second_is_jsbsim, position_2, velocity_2)),
+        jsbsim_1(std::make_shared<projectairsim::JSBSimPhysicsBody>(first)) {
+    if (second_is_jsbsim) {
+      jsbsim_2 = std::make_shared<projectairsim::JSBSimPhysicsBody>(second);
+    } else {
+      fast_2 = std::make_shared<projectairsim::FastPhysicsBody>(second);
+    }
+    Step();
+  }
+
+  static projectairsim::Robot MakeRobot(
+      const std::string& id, bool is_jsbsim,
+      const projectairsim::Vector3& position,
+      const projectairsim::Vector3& velocity) {
+    auto robot =
+        projectairsim::Scene::MakeRobot(id, GetProjectAirSimPluginPath());
+    auto config = MakeJSBSimRobotConfig("x8");
+    if (!is_jsbsim) config["physics-type"] = "fast-physics";
+    projectairsim::Scene::LoadRobot(robot, config);
+    robot.SetStartLanded(false);
+    robot.UpdateKinematics(MakeKinematics(
+        position, projectairsim::TransformUtils::ToQuaternion(0.0f, 0.0f, 0.0f),
+        velocity));
+    robot.UpdateEnvironment();
+    return robot;
+  }
+
+  void Step() {
+    jsbsim_model.StepPhysicsBody(kThreeMsNanos, jsbsim_1);
+    if (jsbsim_2) jsbsim_model.StepPhysicsBody(kThreeMsNanos, jsbsim_2);
+    if (fast_2) fast_model.StepPhysicsBody(kThreeMsNanos, fast_2);
+  }
+
+  // The first vehicle runs into the back or front of the second one, off center
+  void Hit() {
+    projectairsim::ExchangeCollisionImpulse(
+        first, second, {-1.0f, 0.0f, 0.0f}, {0.5f, 0.03f, -100.0f}, position_1,
+        position_2);
+  }
+
+  projectairsim::Vector3 GetVelocity(const projectairsim::Robot& robot) const {
+    return robot.GetKinematics().twist.linear;
+  }
+
+  projectairsim::Vector3 GetMomentum() const {
+    projectairsim::Vector3 momentum = projectairsim::Vector3::Zero();
+    for (const auto* robot : {&first, &second}) {
+      const auto state = robot->GetCollisionBodyState();
+      momentum += state.kinematics.twist.linear / state.properties.mass_inv;
+    }
+    return momentum;
+  }
+
+  const projectairsim::Vector3 position_1{0.0f, 0.0f, -100.0f};
+  const projectairsim::Vector3 position_2{1.0f, 0.0f, -100.0f};
+  projectairsim::Robot first;
+  projectairsim::Robot second;
+  std::shared_ptr<projectairsim::JSBSimPhysicsBody> jsbsim_1;
+  std::shared_ptr<projectairsim::JSBSimPhysicsBody> jsbsim_2;
+  std::shared_ptr<projectairsim::FastPhysicsBody> fast_2;
+  projectairsim::JSBSimPhysicsModel jsbsim_model;
+  projectairsim::FastPhysicsModel fast_model;
+};
+
+}  // namespace
+
+TEST(VehicleCollision, HitPushesTheOtherVehicleAndKeepsMomentum) {
+  for (const bool second_is_jsbsim : {true, false}) {
+    SCOPED_TRACE(second_is_jsbsim ? "JSBSim" : "FastPhysics");
+    // Rear-end: 20 m/s into 10 m/s
+    VehiclePair pair(second_is_jsbsim, {20.0f, 0.0f, 0.0f},
+                     {10.0f, 0.0f, 0.0f});
+    ASSERT_TRUE(
+        projectairsim::CanExchangeCollisionImpulse(pair.first, pair.second));
+    const float momentum = pair.GetMomentum().x();
+    pair.Hit();
+    pair.Step();
+    EXPECT_LT(pair.GetVelocity(pair.first).x(), 19.0f);
+    EXPECT_GT(pair.GetVelocity(pair.second).x(), 11.0f);
+    EXPECT_NEAR(pair.GetMomentum().x(), momentum, 0.01f * momentum);
+
+    // JSBSim continues from the new velocity
+    const float velocity = pair.GetVelocity(pair.first).x();
+    pair.Step();
+    EXPECT_NEAR(pair.GetVelocity(pair.first).x(), velocity, 0.3f);
+  }
+}
+
+TEST(VehicleCollision, StationaryVehicleIsPushedAway) {
+  VehiclePair pair(false, {15.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f});
+  pair.Hit();
+  pair.Step();
+  EXPECT_GT(pair.GetVelocity(pair.second).x(), 5.0f);
+}
+
+TEST(VehicleCollision, RepeatedReportsApplyOneImpulse) {
+  VehiclePair pair(true, {15.0f, 0.0f, 0.0f}, {-15.0f, 0.0f, 0.0f});
+  pair.Hit();
+  const auto impulse = pair.first.GetCollisionImpulse();
+  ASSERT_TRUE(impulse.has_value());
+  pair.Hit();  // still pending
+  EXPECT_EQ(pair.first.GetCollisionImpulse()->impulse, impulse->impulse);
+  pair.Step();
+  EXPECT_FALSE(pair.first.GetCollisionImpulse().has_value());
+  EXPECT_FALSE(pair.second.GetCollisionImpulse().has_value());
+
+  pair.Hit();  // already separating
+  EXPECT_FALSE(pair.first.GetCollisionImpulse().has_value());
+}
+
+TEST(VehicleCollision, VehicleHitIsNotAlsoAHitWithAFixedObject) {
+  VehiclePair pair(true, {15.0f, 0.0f, 0.0f}, {15.0f, 0.0f, 0.0f});
+  auto info = MakeWallCollision(pair.position_1, {0.5f, 0.0f, 0.0f});
+  info.exchanges_momentum = true;
+  pair.first.UpdateCollisionInfo(info);
+  pair.Step();
+  EXPECT_GT(pair.GetVelocity(pair.first).x(), 14.0f);
 }

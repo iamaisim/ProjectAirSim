@@ -8,6 +8,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -130,6 +131,13 @@ class Robot : public Actor {
   const CollisionInfo& GetCollisionInfo() const;
   // Returns a copy synchronized with host collision updates.
   CollisionInfo GetCollisionInfoSnapshot() const;
+  // Momentum exchange with other vehicles. An impulse stays pending until the
+  // physics has published the kinematics that include it.
+  CollisionBodyState GetCollisionBodyState() const;
+  void SetCollisionBodyProperties(const CollisionBodyProperties& properties);
+  void SetCollisionImpulse(const CollisionImpulse& impulse);
+  std::optional<CollisionImpulse> GetCollisionImpulse() const;
+  void ClearCollisionImpulse();
   const Vector3& GetExternalForce() const;
 
   // Pull API event accumulation: events are buffered during sim steps and

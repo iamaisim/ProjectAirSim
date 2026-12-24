@@ -36,6 +36,9 @@ class BasePhysicsBody {
   const Matrix3x3& GetInertiaInv() const { return inertia_inv_; }
   const Wrench& GetExternalWrench() const { return external_wrench_; }
   const Kinematics& GetKinematics() const { return kinematics_; }
+  CollisionBodyProperties GetCollisionBodyProperties() const {
+    return {mass_inv_, inertia_inv_, restitution_, friction_};
+  }
   float GetFriction() const { return friction_; }
   float GetRestitution() const { return restitution_; }
 

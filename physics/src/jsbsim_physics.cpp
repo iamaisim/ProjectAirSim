@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "jsbsim_ground_callback.hpp"
+#include "vehicle_collision.hpp"
 #include "core_sim/actuators/actuator.hpp"
 #include "core_sim/actuators/lift_drag_control_surface.hpp"
 #include "core_sim/actuators/rotor.hpp"
@@ -29,7 +30,9 @@
 #include "initialization/FGInitialCondition.h"
 #include "initialization/FGTrim.h"
 #include "FGFDMExec.h" // JSBSim
+#include "models/FGGroundReactions.h"
 #include "models/FGInertial.h"
+#include "models/FGMassBalance.h"
 #include "models/FGAuxiliary.h"
 #include "models/FGPropagate.h"
 #include "models/FGAccelerations.h"
@@ -53,6 +56,9 @@ constexpr double kCommandActiveThreshold = 0.5;
 constexpr double kMinPlausibleAltitudeAslFt = -40000.0;
 constexpr double kMaxPlausibleSpeedFps = 100000.0;
 constexpr double kMaxPlausibleBodyRateRadps = 1000.0;
+
+constexpr double kSlugsToKg = 14.593902937;
+constexpr double kSlugFt2ToKgM2 = 1.3558179483;
 
 bool AllFinite(const Kinematics& kinematics) {
   return kinematics.pose.position.allFinite() &&
@@ -122,11 +128,12 @@ void JSBSimPhysicsBody::InitializeJSBSimPhysicsBody(
       const auto& root_link = links.at(0);  // TODO allow config to choose root link
 
   //external_wrench_points_.clear();
-  SetMass(root_link.GetInertial().GetMass());  // TODO get mass from JSBSim
+  // Replaced by JSBSim's own mass properties on every step, see
+  // UpdateMassPropertiesFromModel().
+  SetMass(root_link.GetInertial().GetMass());
   friction_ = root_link.GetCollision().GetFriction();
   restitution_ = root_link.GetCollision().GetRestitution();
-  is_grounded_ = sim_robot_.GetStartLanded();
-  
+
   model_ = sim_robot_.GetJSBSimModel();
   jsbsim_dt_sec_ = sim_robot_.GetJSBSimDtSec();
   model_->Setdt(jsbsim_dt_sec_);
@@ -286,7 +293,52 @@ void JSBSimPhysicsBody::SyncJSBSimStateToKinematics(
                               kinematics.twist.angular.z());
 
   propagate->SetVState(vehicle_state);
+  // SetVState() does not update JSBSim's inertial velocity, which is the state
+  // it integrates and derives vUVW from on the next Run(). SetUVW() does;
+  // without it the next step reverts to the pre-collision velocity.
+  for (int axis = 1; axis <= 3; ++axis) {
+    propagate->SetUVW(axis, vehicle_state.vUVW(axis));
+  }
   propagate->InitializeDerivatives();
+}
+
+void JSBSimPhysicsBody::UpdateMassPropertiesFromModel() {
+  const auto mass_balance = model_->GetMassBalance();
+  SetMass(static_cast<float>(mass_balance->GetMass() * kSlugsToKg));
+
+  const auto& model_inertia = mass_balance->GetJ();
+  Matrix3x3 inertia;
+  for (int row = 0; row < 3; ++row) {
+    for (int col = 0; col < 3; ++col) {
+      inertia(row, col) = static_cast<float>(
+          model_inertia(row + 1, col + 1) * kSlugFt2ToKgM2);
+    }
+  }
+  SetInertia(inertia);
+}
+
+bool JSBSimPhysicsBody::IsModelTouchingGround() const {
+  // FGGroundReactions::GetWOW() only considers wheels, but some models (e.g.
+  // quadrotor_x) stand on STRUCTURE contacts.
+  const auto ground_reactions = model_->GetGroundReactions();
+  for (int i = 0; i < ground_reactions->GetNumGearUnits(); ++i) {
+    if (ground_reactions->GetGearUnit(i)->GetWOW()) return true;
+  }
+  return false;
+}
+
+bool JSBSimPhysicsBody::IsHitOnModelGround() const {
+  if (!jsbsim_initialized_ ||
+      model_->GetGroundReactions()->GetNumGearUnits() == 0) {
+    return false;
+  }
+  // Relative to the vehicle, so that Earth's curvature does not matter
+  const float ground_z =
+      kinematics_.pose.position.z() +
+      static_cast<float>(model_->GetPropagate()->GetDistanceAGL() *
+                         MathUtils::feets_to_meters);
+  return std::abs(collision_info_.impact_point.z() - ground_z) <
+         kGroundHeightTolerance;
 }
 
 std::string JSBSimPhysicsBody::CheckModelState() const {
@@ -359,18 +411,6 @@ void JSBSimPhysicsBody::WriteRobotData(const Kinematics& kinematics,
   sim_robot_.UpdateKinematics(kinematics, external_time_stamp);
 }
 
-bool JSBSimPhysicsBody::IsStillGrounded() {
-
-  if (is_grounded_ &&
-      kinematics_.twist.linear.z() >= 0) {
-    is_grounded_ = true;
-  } else {
-    is_grounded_ = false;
-  }
-
-  return is_grounded_;
-}
-
 bool JSBSimPhysicsBody::IsLandingCollision() {
   if (collision_info_.has_collided == false) {
     return false;
@@ -387,23 +427,32 @@ bool JSBSimPhysicsBody::IsLandingCollision() {
   const bool is_ground_normal = MathUtils::IsApproximatelyEqual(
       normal_world.z(), -1.0f, kGroundCollisionAxisTol);
 
-  if (is_ground_normal) {
-    is_grounded_ = true;
-    return true;
-  } else {
-    return is_grounded_;
-  }
+  if (is_ground_normal) return IsHitOnModelGround();
+
+  // Sloped terrain is also left to JSBSim while its contacts are carrying the
+  // vehicle. Steeper surfaces (walls, obstacles) always need a response, even
+  // when they are hit while taxiing.
+  return normal_world.z() <= kMaxGroundSlopeNormalZ && IsModelTouchingGround();
 }
 
 bool JSBSimPhysicsBody::NeedsCollisionResponse(const Kinematics& next_kin) {
-  const bool is_moving_into_collision =
-      (collision_info_.normal.dot(next_kin.twist.linear) < 0.0f);
-
-  if (collision_info_.has_collided && is_moving_into_collision) {
-    return true;
-  } else {
+  if (!collision_info_.has_collided || collision_info_.exchanges_momentum) {
     return false;
   }
+
+  // Use the velocity of the contact point, not of the CG. After an off-center
+  // hit the vehicle can spin away from the surface while its CG still moves
+  // towards it; responding again on every tick would hold it in place.
+  const Vector3 r_contact_body = PhysicsUtils::TransformVectorToBodyFrame(
+      collision_info_.impact_point - collision_info_.position,
+      next_kin.pose.orientation);
+  const Vector3 contact_velocity =
+      next_kin.twist.linear +
+      PhysicsUtils::TransformVectorToWorldFrame(
+          next_kin.twist.angular.cross(r_contact_body),
+          next_kin.pose.orientation);
+
+  return collision_info_.normal.dot(contact_velocity) < 0.0f;
 }
 
 // -----------------------------------------------------------------------------
@@ -427,10 +476,17 @@ void JSBSimPhysicsModel::StepPhysicsBody(TimeNano dt_nanos,
     // Step 1 - Update physics body's data from robot's latest data
     fp_body->ReadRobotData();
     if (fp_body->state_diverged_) {
+      // A frozen robot cannot be pushed: others bounce off it
+      fp_body->sim_robot_.SetCollisionBodyProperties({});
+      fp_body->sim_robot_.ClearCollisionImpulse();
       fp_body->WriteRobotData(fp_body->GetFrozenKinematics());
       return;
     }
     fp_body->EnsureJSBSimInitialized();
+    fp_body->UpdateMassPropertiesFromModel();
+    fp_body->sim_robot_.SetCollisionBodyProperties(
+        fp_body->GetCollisionBodyProperties());
+    const auto impulse = fp_body->sim_robot_.GetCollisionImpulse();
 
     // Step 2 - Calculate kinematics
     next_kin = CalcNextKinematicsNoCollision(dt_nanos, fp_body);
@@ -453,12 +509,20 @@ void JSBSimPhysicsModel::StepPhysicsBody(TimeNano dt_nanos,
       }
     }
 
+    // Step 4 - Add the impulse from a collision with another vehicle
+    if (impulse) {
+      ApplyCollisionImpulse(*impulse, fp_body->GetCollisionBodyProperties(),
+                            next_kin);
+      sync_jsbsim_state = true;
+    }
+
     if (sync_jsbsim_state) {
       fp_body->SyncJSBSimStateToKinematics(next_kin);
     }
 
-    // Step 4 - Save new kinematics to body's referenced sim robot
+    // Step 5 - Save new kinematics to body's referenced sim robot
     fp_body->WriteRobotData(next_kin);
+    if (impulse) fp_body->sim_robot_.ClearCollisionImpulse();
   }
 }
 
@@ -626,7 +690,10 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsNoCollision(
   return next_kin;
 }
 
-// TO-DO: this is a copy-paste from fast physics. Extract as a common collision reaction 
+// Based on FastPhysicsModel::CalcNextKinematicsWithCollision(), but with the
+// contact arm in the body frame and the impulses scaled by mass and inertia:
+// JSBSim aircraft are far from the ~1 kg that the FastPhysics version tolerates.
+// TODO: Extract as a common collision reaction.
 Kinematics JSBSimPhysicsModel::CalcNextKinematicsWithCollision(
     TimeSec dt_sec, std::shared_ptr<JSBSimPhysicsBody>& fp_body) {
   const auto& collision_info = fp_body->collision_info_;
@@ -641,6 +708,31 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsWithCollision(
   constexpr float kMaxDeltaVCollision = 20.0f;
 
   Kinematics kin_with_collision;  // main output of this function
+
+  // Move back to the surface along its normal only. The reported position is
+  // that of the rendered mesh, which Unreal may have lifted off the ground.
+  const Vector3 surface_position =
+      cur_kin.pose.position +
+      collision_info.normal *
+          (collision_info.normal.dot(collision_info.position -
+                                     cur_kin.pose.position) +
+           std::clamp(collision_info.penetration_depth, 0.0f,
+                      kMaxPenetrationDepth));
+
+  // Next pose from the post-collision velocities
+  const auto integrate_pose = [&]() {
+    kin_with_collision.pose.position =
+        surface_position + kin_with_collision.twist.linear * dt_sec;
+    kin_with_collision.pose.orientation = cur_kin.pose.orientation;
+    const float angle = kin_with_collision.twist.angular.norm() * dt_sec;
+    if (std::isfinite(angle) && angle > 0.0f) {
+      kin_with_collision.pose.orientation =
+          (cur_kin.pose.orientation *
+           Quaternion(AngleAxis(
+               angle, kin_with_collision.twist.angular.normalized())))
+              .normalized();
+    }
+  };
 
   const Vector3 normal_body = PhysicsUtils::TransformVectorToBodyFrame(
       collision_info.normal, cur_kin.pose.orientation);
@@ -657,9 +749,10 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsWithCollision(
   const Vector3 ave_vel_lin_body = PhysicsUtils::TransformVectorToBodyFrame(
       ave_vel_lin, cur_kin.pose.orientation);
 
-  // Contact point vector
-  const Vector3 r_contact =
-      collision_info.impact_point - collision_info.position;
+  // Contact point vector (body frame)
+  const Vector3 r_contact = PhysicsUtils::TransformVectorToBodyFrame(
+      collision_info.impact_point - collision_info.position,
+      cur_kin.pose.orientation);
 
   const Vector3 contact_vel_body =
       ave_vel_lin_body + ave_vel_ang.cross(r_contact);
@@ -684,11 +777,7 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsWithCollision(
     kin_with_collision.accels.angular = Vector3::Zero();
     kin_with_collision.twist.linear = Vector3::Zero();
     kin_with_collision.twist.angular = Vector3::Zero();
-    const auto penetration_depth_clamped =
-        std::clamp(collision_info.penetration_depth, 0.0f, kMaxPenetrationDepth);
-    kin_with_collision.pose.position =
-        collision_info.position +
-        (collision_info.normal * penetration_depth_clamped);
+    kin_with_collision.pose.position = surface_position;
     return kin_with_collision;
   }
 
@@ -699,7 +788,8 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsWithCollision(
   const float mass = mass_inv > kMinImpulseDenom ? (1.0f / mass_inv) : 0.0f;
   const float max_impulse = mass * kMaxDeltaVCollision;
   if (std::isfinite(max_impulse) && max_impulse > 0.0f) {
-    restitution_impulse = std::clamp(restitution_impulse, -max_impulse, max_impulse);
+    // A contact can only push: no impulse if the contact point is separating.
+    restitution_impulse = std::clamp(restitution_impulse, 0.0f, max_impulse);
   }
 
   // Step 2 - Add restitution impulse to next twist velocities
@@ -707,9 +797,9 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsWithCollision(
   kin_with_collision.twist.linear =
       ave_vel_lin + collision_info.normal * restitution_impulse * mass_inv;
 
-  // TODO(edufford) Shouldn't this formula should account for inertia?
   kin_with_collision.twist.angular =
-      ave_vel_ang + r_contact.cross(normal_body) * restitution_impulse;
+      ave_vel_ang +
+      inertia_inv * r_contact.cross(normal_body) * restitution_impulse;
 
   // Step 3 - Calculate friction impulse (tangent to contact)
 
@@ -720,13 +810,7 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsWithCollision(
       contact_tang_body.norm() < kMinTangentNorm) {
     kin_with_collision.accels.linear = Vector3::Zero();
     kin_with_collision.accels.angular = Vector3::Zero();
-    const auto penetration_depth_clamped =
-        std::clamp(collision_info.penetration_depth, 0.0f, kMaxPenetrationDepth);
-    kin_with_collision.pose.position =
-        collision_info.position +
-        (collision_info.normal * penetration_depth_clamped) +
-        (kin_with_collision.twist.linear * dt_sec);
-    kin_with_collision.pose.orientation = cur_kin.pose.orientation;
+    integrate_pose();
     return kin_with_collision;
   }
 
@@ -748,10 +832,11 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsWithCollision(
   const Vector3 contact_tang_unit = PhysicsUtils::TransformVectorToWorldFrame(
       contact_tang_unit_body, cur_kin.pose.orientation);
 
-  kin_with_collision.twist.linear += contact_tang_unit * friction_mag;
+  kin_with_collision.twist.linear +=
+      contact_tang_unit * friction_mag * mass_inv;
 
   kin_with_collision.twist.angular +=
-      r_contact.cross(contact_tang_unit_body) * friction_mag * mass_inv;
+      inertia_inv * r_contact.cross(contact_tang_unit_body) * friction_mag;
 
   // Step 5 - Zero out next accels during collision response to prevent
   //          cancelling out impulse response
@@ -761,14 +846,7 @@ Kinematics JSBSimPhysicsModel::CalcNextKinematicsWithCollision(
 
   // Step 6 - Calculate next position/orientation from collision position
 
-  kin_with_collision.pose.position =
-      collision_info.position +
-      (collision_info.normal *
-       std::clamp(collision_info.penetration_depth, 0.0f,
-            kMaxPenetrationDepth)) +
-      (kin_with_collision.twist.linear * dt_sec);
-
-  kin_with_collision.pose.orientation = cur_kin.pose.orientation;
+  integrate_pose();
 
   return kin_with_collision;
 }

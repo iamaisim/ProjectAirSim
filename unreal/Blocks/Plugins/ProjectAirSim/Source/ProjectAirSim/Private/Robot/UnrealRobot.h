@@ -33,6 +33,7 @@ class AUnrealScene;
 class FProjectAirSimVehicleSubstepSampler;
 class UUnrealCamera;
 class UChaosWheeledVehicleMovementComponent;
+class USceneCaptureComponent2D;
 
 // A usable default for permissive AWheeledVehiclePawn configurations that
 // leave their wheel slots on the inert ChaosVehicleWheel base class. Custom
@@ -186,6 +187,7 @@ class AUnrealRobot : public AActor {
   TimeNano KinematicsUpdatedTimeStamp = 0;
 
   bool bHasUnrealPoseUpdated = false;
+  bool bIsMovingRootLink = false;  // hits come from our own sweep
   TimeNano UnrealPoseUpdatedTimeStamp = 0;
 
   TMap<FString, ActuatedFTransform> RobotActuatedTransforms;

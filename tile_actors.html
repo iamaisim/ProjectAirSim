@@ -65,6 +65,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#on-demand-render-mode-render-missing-tiles">On-demand render mode (render missing tiles)</a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="#enabling-the-tile-server-from-the-scene-config">Enabling the tile server from the scene config</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#using-the-tiles-in-qgroundcontrol">Using the tiles in QGroundControl</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#request-examples">Request examples</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#tile-directory-layout">Tile directory layout</a></li>
@@ -281,10 +282,31 @@
 <p>Rendered tiles are cached on disk and served from the cache on later requests. After changing camera, exposure or level settings, delete the cache folder (default <code class="docutils literal notranslate"><span class="pre">&lt;ProjectSavedDir&gt;/Tiles</span></code>) or set <code class="docutils literal notranslate"><span class="pre">bServeCachedTiles</span> <span class="pre">=</span> <span class="pre">false</span></code>, which re-renders every request and overwrites the cached PNG. Invalid requests (non-numeric or out-of-range <code class="docutils literal notranslate"><span class="pre">z/x/y</span></code>) return an error instead of a tile.</p>
 </section>
 </section>
+<section id="enabling-the-tile-server-from-the-scene-config">
+<h2>Enabling the tile server from the scene config<a class="headerlink" href="#enabling-the-tile-server-from-the-scene-config" title="Link to this heading"></a></h2>
+<p>Instead of placing the actors by hand, a scene can ask for the tile server:</p>
+<div class="highlight-jsonc notranslate"><div class="highlight"><pre><span></span>"tile-server": {
+    "enabled": true,  // default false
+    "port": 8080      // 1-65535, default 8080
+}
+</pre></div>
+</div>
+<p>When the scene loads, Project AirSim:</p>
+<ol class="arabic simple">
+<li><p>Clears its own tile cache (<code class="docutils literal notranslate"><span class="pre">&lt;ProjectSavedDir&gt;/PASTileServer</span></code>), so tiles of a previously loaded scene are never served. The actors’ default <code class="docutils literal notranslate"><span class="pre">Tiles</span></code> folder is not touched.</p></li>
+<li><p>Reuses the first <code class="docutils literal notranslate"><span class="pre">TileCameraActor</span></code> and <code class="docutils literal notranslate"><span class="pre">TileHttpServerActor</span></code> already in the level, or spawns them. Repeated loads do not create duplicates.</p></li>
+<li><p>Sets the camera’s <code class="docutils literal notranslate"><span class="pre">OriginLat</span></code>/<code class="docutils literal notranslate"><span class="pre">OriginLon</span></code> from <code class="docutils literal notranslate"><span class="pre">home-geo-point</span></code>, links the camera to the server, enables on-demand rendering, points the server at the cache above and sets <code class="docutils literal notranslate"><span class="pre">Port</span></code>.</p></li>
+<li><p>Starts the server. If the port is already in use, the scene still loads without tiles and the reason is logged (<code class="docutils literal notranslate"><span class="pre">LogPASTileService</span></code>) and available to plugins through <code class="docutils literal notranslate"><span class="pre">UPASTileServiceSubsystem::GetStatus()</span></code>.</p></li>
+</ol>
+<p>On unload, the server is stopped and the actors it spawned are destroyed. Level-placed actors are kept and get their own settings back; a level-placed server that was running before the scene is started again on its own port. The server only accepts connections from the same machine (<code class="docutils literal notranslate"><span class="pre">localhost</span></code>). An invalid port in the scene config is rejected when the scene is loaded.</p>
+<p>The port is set only through this key; there is no command-line override.</p>
+<p>Once a port has served tiles, Unreal keeps listening on it until the process exits, because its HTTP server cannot release a port. After the scene turns tiles off or moves them to another port, the old port answers <code class="docutils literal notranslate"><span class="pre">503</span> <span class="pre">Service</span> <span class="pre">Unavailable</span></code>, and no other program can use it until Unreal is restarted.</p>
+<p>AirSim Studio writes this key from <strong>Scene settings &gt; QGroundControl map</strong>. Tiles are turned on when the scene goes from no PX4 vehicle to at least one, and off when the last PX4 vehicle is removed; other vehicle changes keep the user’s choice. The Studio scene runner requests one tile after the scene loads and reports the custom map URL, or why the server is not answering.</p>
+</section>
 <section id="using-the-tiles-in-qgroundcontrol">
 <h2>Using the tiles in QGroundControl<a class="headerlink" href="#using-the-tiles-in-qgroundcontrol" title="Link to this heading"></a></h2>
 <ol class="arabic simple">
-<li><p>Set <code class="docutils literal notranslate"><span class="pre">OriginLat</span></code>/<code class="docutils literal notranslate"><span class="pre">OriginLon</span></code> on the <code class="docutils literal notranslate"><span class="pre">TileCameraActor</span></code> to the scene’s <code class="docutils literal notranslate"><span class="pre">home-geo-point</span></code>.</p></li>
+<li><p>Set <code class="docutils literal notranslate"><span class="pre">OriginLat</span></code>/<code class="docutils literal notranslate"><span class="pre">OriginLon</span></code> on the <code class="docutils literal notranslate"><span class="pre">TileCameraActor</span></code> to the scene’s <code class="docutils literal notranslate"><span class="pre">home-geo-point</span></code> (done automatically with the <code class="docutils literal notranslate"><span class="pre">tile-server</span></code> scene key).</p></li>
 <li><p>Start play with the server in on-demand render mode.</p></li>
 <li><p>In QGroundControl, add a custom map provider with the URL <code class="docutils literal notranslate"><span class="pre">http://127.0.0.1:&lt;Port&gt;/tiles/{z}/{x}/{y}.png</span></code> and select it as the map.</p></li>
 </ol>

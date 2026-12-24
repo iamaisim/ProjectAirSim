@@ -211,27 +211,31 @@
 <td><p><strong><a class="reference internal" href="#home-geopoint-settings"><span class="xref myst">Home GeoPoint settings</span></a></strong></p></td>
 <td><p>GeoPoint coordinates (latitude, longitude, altitude) corresponding to the scene origin.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">segmentation</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tile-server</span></code></p></td>
+<td><p>object</p></td>
+<td><p>(Optional) <code class="docutils literal notranslate"><span class="pre">{&quot;enabled&quot;:</span> <span class="pre">bool,</span> <span class="pre">&quot;port&quot;:</span> <span class="pre">integer}</span></code>. When <code class="docutils literal notranslate"><span class="pre">enabled</span></code> is true, serves map tiles of the scene over HTTP on <code class="docutils literal notranslate"><span class="pre">127.0.0.1:&lt;port&gt;</span></code> (default port 8080, range 1-65535), e.g. as a QGroundControl custom map. See <a class="reference internal" href="tile_actors.html#enabling-the-tile-server-from-the-scene-config"><span class="std std-ref">Tile actors</span></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">segmentation</span></code></p></td>
 <td><p><strong><a class="reference internal" href="#segmentation-settings"><span class="xref myst">Segmentation ID settings</span></a></strong></p></td>
 <td><p>Segmentation ID settings for automatically assigning segmentation IDs to objects in the scene.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">scene-type</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">scene-type</span></code></p></td>
 <td><p>string</p></td>
 <td><p>(Optional) Use ‘CustomGIS’ if you are running a geospecific GIS scenario. Defaults to ‘UnrealNative’ for non-GIS scenes.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tiles-dir</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tiles-dir</span></code></p></td>
 <td><p>string</p></td>
 <td><p>(Optional) Local path containing the GIS tiles used when <code class="docutils literal notranslate"><span class="pre">scene-type</span></code> is set as <code class="docutils literal notranslate"><span class="pre">CustomGIS</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tiles-altitude-offset</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tiles-altitude-offset</span></code></p></td>
 <td><p>float</p></td>
 <td><p>(Optional) Our tiles have altitude values of WGS84 ellipsoidal height. Sometimes other altitude models are preferred, so you can use this setting to offset the tiles by the provided value in meters. Most GIS software use a geoid relative altitude, so you can query the geoid height at some coord and enter it here: https://geographiclib.sourceforge.io/cgi-bin/GeoidEval</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tiles-lod-max</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tiles-lod-max</span></code></p></td>
 <td><p>integer</p></td>
 <td><p>(Optional) Maximum level of detail for tiles. Default is 19. Maximum allowed is 23.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tiles-lod-min</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tiles-lod-min</span></code></p></td>
 <td><p>integer</p></td>
 <td><p>(Optional) Minimum level of detail for tiles. Default is 13. Minimum allowed is 13.</p></td>
 </tr>

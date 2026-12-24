@@ -24,6 +24,7 @@ The scene is loaded from the JSONC file that is specified when the `World` objec
 | `actors` | array of **[Actor settings](#actor-settings)** | Actor settings for each actor to spawn in the scene. |
 | `clock` | **[Clock settings](#clock-settings)** | Simulation clock settings. |
 | `home-geo-point` | **[Home GeoPoint settings](#home-geopoint-settings)** | GeoPoint coordinates (latitude, longitude, altitude) corresponding to the scene origin. |
+| `tile-server` | object | (Optional) `{"enabled": bool, "port": integer}`. When `enabled` is true, serves map tiles of the scene over HTTP on `127.0.0.1:<port>` (default port 8080, range 1-65535), e.g. as a QGroundControl custom map. See [Tile actors](tile_actors.md#enabling-the-tile-server-from-the-scene-config). |
 | `segmentation` | **[Segmentation ID settings](#segmentation-settings)** | Segmentation ID settings for automatically assigning segmentation IDs to objects in the scene. |
 | `scene-type` | string | (Optional) Use 'CustomGIS' if you are running a geospecific GIS scenario. Defaults to 'UnrealNative' for non-GIS scenes. |
 | `tiles-dir` | string | (Optional) Local path containing the GIS tiles used when `scene-type` is set as `CustomGIS`. |

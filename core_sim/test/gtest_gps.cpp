@@ -6,6 +6,7 @@
 
 #include "core_sim/config_json.hpp"
 #include "core_sim/logger.hpp"
+#include "core_sim/message/gps_message.hpp"
 #include "core_sim/sensors/gps.hpp"
 #include "core_sim/sensors/sensor.hpp"
 #include "core_sim/service_manager.hpp"
@@ -140,4 +141,26 @@ TEST(Gps, SetsIsLoaded) {
   EXPECT_EQ(gps.IsLoaded(), false);
   projectairsim::Robot::LoadGps(gps, gps_json);
   EXPECT_EQ(gps.IsLoaded(), true);
+}
+
+TEST(Gps, MessageKeepsPositionPrecision) {
+  // General description:
+  // Verifies latitude and longitude survive the GPS message without being
+  // rounded. A 32-bit float only resolves about 0.4 m at these coordinates.
+  // Arrange: two positions 1 cm apart going north and east.
+  const double latitude = 47.641468;
+  const double longitude = -122.140165;
+  const double centimeter = 1.0e-7;  // degrees, about 1 cm
+  const projectairsim::GpsMessage gps_msg(
+      0, 0, latitude + centimeter, longitude + centimeter, 122.0f, 0.1f, 0.1f,
+      0, 3, projectairsim::Vector3::Zero());
+  // Act: send the message through serialization, as clients receive it.
+  projectairsim::GpsMessage received;
+  received.Deserialize(gps_msg.Serialize());
+  // Assert: both the message and its received copy keep the position.
+  for (const auto& data : {gps_msg.getData(), received.getData()}) {
+    EXPECT_NEAR(data["latitude"].get<double>(), latitude + centimeter, 1.0e-9);
+    EXPECT_NEAR(data["longitude"].get<double>(), longitude + centimeter,
+                1.0e-9);
+  }
 }

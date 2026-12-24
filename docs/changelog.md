@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Updated the pinned JSBSim dependency from v1.1.12 to v1.3.3
 
 ### Fixed
+- GPS latitude and longitude keep their full precision in messages. They were rounded to steps of about 0.4 m north and 0.6 m east at the default home position.
 - Other robots' weather actors are hidden from each robot's cameras so multi-robot weather no longer stacks in scene captures ([#243](https://github.com/iamaisim/ProjectAirSim/pull/243))
 - Fast Physics vehicles now weigh the sum of all their links instead of only the root link, so configs with massive non-root links (including the sample quadrotors: 1.22 kg, previously simulated as 1.0 kg) need more thrust to hover ([#239](https://github.com/iamaisim/ProjectAirSim/issues/239)).
 - Rotors now report the thrust, torque and power at the local air density, matching the forces they apply, so `rotor-power-discharge-mode` batteries drain slightly slower above sea level.

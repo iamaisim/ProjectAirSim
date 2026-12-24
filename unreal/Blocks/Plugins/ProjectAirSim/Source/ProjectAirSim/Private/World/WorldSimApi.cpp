@@ -1441,7 +1441,7 @@ std::vector<bool> WorldSimApi::createVoxelGrid(
       true);
   UnrealLogger::Log(projectairsim::LogLevel::kVerbose,
                     TEXT("Voxel Grid generated with %d voxels"),
-                    voxel_grid_.size());
+                    static_cast<int>(voxel_grid_.size()));
 
   return voxel_grid_;
 }

@@ -464,6 +464,7 @@ class Constant {
         "unreal-vehicle-settings";
     static constexpr const char* parameter_index = "parameter-index";
     static constexpr const char* control_signal_index = "control-signal-index";
+    static constexpr const char* max_speed = "max-speed";
     static constexpr const char* steering_connected = "steering-connected";
     static constexpr const char* engine_connected = "engine";
     static constexpr const char* steering = "steering";

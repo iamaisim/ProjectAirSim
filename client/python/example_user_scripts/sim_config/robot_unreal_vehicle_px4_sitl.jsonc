@@ -1,0 +1,148 @@
+{
+  // Unreal vehicle (the Chaos SUV) driven by PX4 v1.18 SITL.
+  //
+  // Start PX4 with the stock Ackermann rover airframe and the external MAVLink
+  // simulator (see docs/controllers/px4/px4_rover.md):
+  //   PX4_SIMULATOR=mavlink PX4_SYS_AUTOSTART=10045 \
+  //     <PX4>/build/px4_sitl_default/bin/px4 <PX4>/build/px4_sitl_default/etc
+  // That airframe drives PX4 output 0 as steering (+1 right) and output 1 as a
+  // reversible throttle in [-1, 1]. Each "actuator-order" entry takes the PX4
+  // output at its position, so vehicle_steering gets output 0 and
+  // vehicle_throttle output 1; both read it as their control signal 0.
+  // PX4 rovers expect the throttle to set a speed, as with an ESC, and have no
+  // brake output. So "max-speed" makes it one: the SUV throttles or brakes to
+  // hold throttle * max-speed, and stops at zero. Keep it equal to
+  // RO_MAX_THR_SPEED.
+
+  "$schema": "../../projectairsim/src/projectairsim/schema/robot_config_schema.jsonc",
+
+  "physics-type": "unreal-physics",
+
+  "unreal-vehicle-class": "/ProjectAirSim/VehicleAdv/SUV/SuvCarPawn.SuvCarPawn_C",
+
+  "controller": {
+    "id": "PX4_Controller",
+    "type": "px4-api",
+    "px4-settings": {
+      "lock-step": true,
+      "use-serial": false,
+      "use-tcp": true,
+      "tcp-port": 4560,
+      "control-ip-address": "127.0.0.1",
+      // PX4 in WSL 2 with the simulator on Windows (see px4_sitl_wsl2.md):
+      // "local-host-ip": "<Windows address of the WSL adapter>",
+      // "control-ip-address": "remote",
+      "control-port": 14540,
+      // rover_ackermann runs at 100 Hz: wait for PX4 every 10 ms, not every step.
+      "lock-step-actuator-period-ms": 10.0,
+      "parameters": {
+        "NAV_RCL_ACT": 0,
+        "NAV_DLL_ACT": 0,
+        "COM_OBL_RC_ACT": 1,
+        "LPE_LAT": 47.641468,
+        "LPE_LON": -122.140165,
+        // The SUV's size and dynamics, for Hold, go-to and missions.
+        "RA_WHEEL_BASE": 2.9,
+        "RA_MAX_STR_ANG": 0.7,
+        "RA_ACC_RAD_MAX": 8.0,
+        "NAV_ACC_RAD": 1.0,
+        "RO_MAX_THR_SPEED": 15.0,
+        "RO_SPEED_LIM": 5.0,
+        "RO_ACCEL_LIM": 3.0,
+        "RO_DECEL_LIM": 2.0,
+        "RO_JERK_LIM": 5.0,
+        "RO_YAW_P": 2.0,
+        "RO_YAW_RATE_LIM": 60.0,
+        "PP_LOOKAHD_MIN": 4.0,
+        "PP_LOOKAHD_MAX": 15.0
+      },
+      "actuator-order": [
+        { "id": "vehicle_steering" },
+        { "id": "vehicle_throttle" }
+      ]
+    }
+  },
+
+  // Bridge the PX4 outputs to the parameter indices of the Unreal vehicle:
+  // throttle=0, steering=2 (brake=1 is unused and reads 0).
+  "actuators": [
+    {
+      "name": "vehicle_throttle",
+      "type": "unreal-vehicle",
+      "enabled": true,
+      "unreal-vehicle-settings": {
+        "parameter-index": 0,
+        "control-signal-index": 0,
+        "max-speed": 15.0
+      }
+    },
+    {
+      "name": "vehicle_steering",
+      "type": "unreal-vehicle",
+      "enabled": true,
+      "unreal-vehicle-settings": {
+        "parameter-index": 2,
+        "control-signal-index": 0
+      }
+    }
+  ],
+
+  // Sensors attach to the robot root and follow the Unreal vehicle's pose.
+  "sensors": [
+    {
+      "id": "Chase",
+      "type": "camera",
+      "enabled": true,
+      "capture-interval": 0.03,
+      "capture-settings": [
+        {
+          "image-type": 0,
+          "width": 640,
+          "height": 480,
+          "fov-degrees": 90,
+          "capture-enabled": true,
+          "streaming-enabled": true,
+          "pixels-as-float": false,
+          "compress": false,
+          "target-gamma": 2.5
+        }
+      ],
+      "origin": {
+        "xyz": "-10.0 1.5 -3.0",
+        "rpy-deg": "0 -15 0"
+      }
+    },
+    {
+      "id": "IMU1",
+      "type": "imu",
+      "enabled": true,
+      "accelerometer": {
+        "velocity-random-walk": 0.002353,
+        "tau": 800,
+        "bias-stability": 0.000353,
+        "turn-on-bias": "0 0 0"
+      },
+      "gyroscope": {
+        "angle-random-walk": 8.72644e-05,
+        "tau": 500,
+        "bias-stability": 2.23014e-05,
+        "turn-on-bias": "0 0 0"
+      }
+    },
+    {
+      "id": "GPS",
+      "type": "gps",
+      "enabled": true
+    },
+    {
+      "id": "Barometer",
+      "type": "barometer",
+      "enabled": true
+    },
+    {
+      "id": "Magnetometer",
+      "type": "magnetometer",
+      "enabled": true
+    }
+  ]
+}

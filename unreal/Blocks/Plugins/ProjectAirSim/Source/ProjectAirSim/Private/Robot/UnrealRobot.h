@@ -149,11 +149,12 @@ class AUnrealRobot : public AActor {
 
   bool QueueWheeledVehicleControl(int32 Index, float Value);
 
-  void ApplyThrottle(float Value);
+  // Chaos throttle in [-1, 1] plus brake in [0, 1]. A throttle against the
+  // direction of travel brakes; once nearly stopped, a negative throttle
+  // drives in reverse gear.
+  void ApplyChaosThrottleAndBrake(float Throttle, float Brake);
 
   void ApplySteering(float Value);
-
-  void ApplyBrake(float Value);
 
   void TickProjectAirSimVehicle(float DeltaTime);
 

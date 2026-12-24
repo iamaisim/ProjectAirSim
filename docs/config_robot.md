@@ -423,6 +423,7 @@ The `px4-settings` collection contains the settings for the PX4 flight controlle
 | `control-port-remote` | string | When `use-tcp` is true and `control-ip-address` is not the local host, specifies the UDP/IP Project AirSim where Project AirSim will connect for external developer/offboard API messages.  See [PX4 communication port settings](#px4-communication-port-settings), below.  Usually `14580`.
 | `qgc-host-ip` | string | When non-empty, specifies the IP address where Project AirSim will connect to the ground control station (such as *QGroundControl*).  See [Ground control station settings](#ground-control-station-settings), below.
 | `qgc-port` | integer | When `qgc-host-ip` is non-empty, specifies the UDP/IP port where Project AirSim will connect to the ground control station.  See [Ground control station settings](#ground-control-station-settings), below.  Usually `14550`.
+| `lock-step-actuator-period-ms` | number | Period of PX4 actuator updates in lock-step mode when PX4 updates its outputs more slowly than the simulation step, such as `10` for the PX4 rover controllers. Project AirSim then waits for PX4 only once per period. `0` (default) waits on every step. See [PX4 Ackermann Rover](controllers/px4/px4_rover.md). |
 | `actuator-order` | Array of actuator `id` tags | The actuator name identifiers to link to the controller's commanded outputs.  See [Actuator order settings](#actuator-order-settings) below for the order. |
 
 #### PX4 communication port settings
@@ -511,6 +512,28 @@ The order and number of the actuator `id` tags depends on the airframe:
 | `vtol-quad-tiltrotor` | \*[VTOL Tiltrotor order](https://docs.px4.io/main/en/airframes/airframe_reference.html#vtol-tiltrotor) (rotor outboard left, rotor inboard left, rotor inboard right, rotor outboard right, tilt outboard left, tilt inboard left, tilt inboard right, tilt outboard right, aileron left, aileron right, elevator, rudder)
 
 \**Note: The PX4 documentation does not currently show the correct order.*
+
+#### PX4 outputs for multi-channel actuators
+
+Under `px4-settings`, an `actuator-order` entry can map the named channels of a
+multi-channel actuator, such as a `wheel`, to explicit PX4 outputs with
+`channels`. A wheel has the channels `engine` (alias `throttle`), `steering`,
+and `brake`. Each channel takes a PX4 output index from 0 to 15, or an object
+with `output` and an optional `scale`. The scale multiplies the PX4 output, and
+a negative scale reverses its sign. A channel that is not listed reads 0.
+
+```json
+"px4-settings": {
+  "actuator-order": [
+    { "id": "Wheel_FL_actuator", "channels": { "engine": 0, "steering": 1 } },
+    { "id": "Wheel_RL_actuator", "channels": { "engine": 0 } }
+  ]
+}
+```
+
+An entry with `channels` still occupies its list position, so entries without
+`channels` keep the PX4 output at their position. One PX4 output can drive
+several actuators, but all of them must use the same `scale`.
 
 ### Manual Controller settings
 

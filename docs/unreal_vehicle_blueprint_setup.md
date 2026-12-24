@@ -250,6 +250,11 @@ for each bridge. The supplied `robot_unreal_vehicle_simpledrive.jsonc` maps its
 `[throttle, steering, brake]` output to the SUV Blueprint's `[0, 2, 1]`
 parameter indices.
 
+For a controller whose throttle means a speed, such as PX4's rovers, set
+`max-speed` (m/s) on the throttle actuator of a Chaos vehicle. Project AirSim
+then throttles or brakes to hold the signal times `max-speed`. The default, 0,
+passes the signal on unchanged.
+
 The SimpleDrive example exposes the standard `Rover` API, including
 `set_rover_controls` and `move_on_path_async`. The same bridge mechanism also
 allows drone controllers and custom controllers to drive an Unreal vehicle

@@ -31,6 +31,8 @@
 #include "core_sim/sensors/gps.hpp"
 #include "core_sim/sensors/imu.hpp"
 #include "core_sim/sensors/magnetometer.hpp"
+#include "mavlink_actuator_output_map.hpp"
+#include "mavlink_heartbeat_filter.hpp"
 #include "vtolfw_api_base.hpp"
 
 namespace microsoft {
@@ -54,6 +56,8 @@ class MavLinkApi : public VTOLFWApiBase {
   void SetKinematics(const Kinematics* kinematics) override;
   void Update() override;
   int GetControlSignalIndex(const std::string& actuator_id) override;
+  int GetControlSignalIndex(const std::string& actuator_id,
+                            size_t signal_offset) override;
   void GetControlSignalSnapshot(std::vector<float>& control_signals) override;
   std::vector<float> GetControlSignals(int signal_index) override;
   std::vector<float> GetControlSignals(const std::string& actuator_id) override;
@@ -219,6 +223,9 @@ class MavLinkApi : public VTOLFWApiBase {
     uint64_t timeout_lock_step_hil_actuator_control_ms =
         100;  // Lock-step timeout when waiting for
               // HIL actuator control message from PX4 (milliseconds)
+    double lock_step_actuator_period_ms =
+        0.0;  // Period of PX4 actuator updates when slower than the sim step,
+              // such as a rover controller at 100 Hz. Zero waits every step.
 
     // mavlink vehicle identifiers
     uint8_t sim_sysid = 142;
@@ -285,6 +292,7 @@ class MavLinkApi : public VTOLFWApiBase {
   // simulation time handling
   void AdvanceSimTime(void);
   TimeMicro GetSimTimeMicros(void);
+  bool IsActuatorUpdateDue() const;
   void HandleLockStep(void);
 
   // send sensor data
@@ -319,7 +327,7 @@ class MavLinkApi : public VTOLFWApiBase {
   int TimeoutToMilliseconds(float timeout_sec);
 
  private:  // variables
-  std::unordered_map<std::string, int> actuator_id_to_output_idx_map_;
+  MavLinkActuatorOutputMap actuator_output_map_;
   std::unordered_map<std::string, int> gimbal_id_to_component_id_;
   std::unordered_map<int, GimbalState> gimbal_component_id_to_state_;
   // How many can we support with a single connection?

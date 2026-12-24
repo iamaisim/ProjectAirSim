@@ -44,6 +44,96 @@ class TestFastPhysicsBody : public FastPhysicsBody {
 
 namespace projectairsim = microsoft::projectairsim;
 
+// Minimal Ackermann rover with four wheel actuators, based on
+// robot_rover_fastphysics.jsonc without visuals or sensors.
+constexpr const char* rover_test_config = R"(
+{
+  "id": "SceneRover",
+  "actors": [
+    {
+      "type": "robot",
+      "name": "Rover1",
+      "origin": { "xyz": "0.0 0.0 0.0", "rpy-deg": "0 0 0" },
+      "robot-config": {
+        "physics-type": "fast-physics",
+        "links": [
+        { "name": "Frame", "inertial": { "mass": 1.0, "inertia": { "type": "geometry", "geometry": { "box": { "size": "0.180 0.110 0.040" } } } } },
+        { "name": "Front_Left", "inertial": { "origin": { "xyz": "1.3 -0.6 0.0", "rpy-deg": "0 0 0" }, "mass": 0.055, "inertia": { "type": "geometry" } } },
+        { "name": "Front_Right", "inertial": { "origin": { "xyz": "1.3 0.6 0.0", "rpy-deg": "0 0 0" }, "mass": 0.055, "inertia": { "type": "geometry" } } },
+        { "name": "Rear_Left", "inertial": { "origin": { "xyz": "-1.15 -0.6 0.0", "rpy-deg": "0 0 0" }, "mass": 0.055, "inertia": { "type": "geometry" } } },
+        { "name": "Rear_Right", "inertial": { "origin": { "xyz": "-1.15 0.6 0.0", "rpy-deg": "0 0 0" }, "mass": 0.055, "inertia": { "type": "geometry" } } }
+        ],
+        "joints": [
+        { "id": "Joint_Front_Left", "type": "fixed", "parent-link": "Frame", "child-link": "Front_Left", "axis": "0 0 1" },
+        { "id": "Joint_Front_Right", "type": "fixed", "parent-link": "Frame", "child-link": "Front_Right", "axis": "0 0 1" },
+        { "id": "Joint_Rear_Left", "type": "fixed", "parent-link": "Frame", "child-link": "Rear_Left", "axis": "0 0 1" },
+        { "id": "Joint_Rear_Right", "type": "fixed", "parent-link": "Frame", "child-link": "Rear_Right", "axis": "0 0 1" }
+        ],
+        "controller": {
+          "id": "Simple_Drive_Controller",
+          "type": "simple-drive-api",
+          "simple-drive-api-settings": { "actuator-order": [] }
+        },
+        "actuators": [
+        {
+          "name": "Wheel_FL", "type": "wheel", "enabled": true,
+          "parent-link": "Frame", "child-link": "Front_Left",
+          "origin": { "xyz": "1.3 -0.6 0.0", "rpy-deg": "0 0 0" },
+          "wheel-settings": {
+            "normal-vector": "0.0 -1.0 0.0", "wheel-type": 1.0,
+            "coeff-of-friction": 1.0,
+            "coeff-of-wheel-torque": 0.040164, "engine": true,
+            "steering": true, "brake": true,
+            "smoothing-tc": 0.0
+          }
+        },
+        {
+          "name": "Wheel_FR", "type": "wheel", "enabled": true,
+          "parent-link": "Frame", "child-link": "Front_Right",
+          "origin": { "xyz": "1.3 0.6 0.0", "rpy-deg": "0 0 0" },
+          "wheel-settings": {
+            "normal-vector": "0.0 -1.0 0.0", "wheel-type": 1.0,
+            "coeff-of-friction": 1.0,
+            "coeff-of-wheel-torque": 0.040164, "engine": true,
+            "steering": true, "brake": true,
+            "smoothing-tc": 0.0
+          }
+        },
+        {
+          "name": "Wheel_RL", "type": "wheel", "enabled": true,
+          "parent-link": "Frame", "child-link": "Rear_Left",
+          "origin": { "xyz": "-1.15 -0.6 0.0", "rpy-deg": "0 0 0" },
+          "wheel-settings": {
+            "normal-vector": "0.0 -1.0 0.0", "wheel-type": 0.0,
+            "coeff-of-friction": 0.0,
+            "coeff-of-wheel-torque": 0.040164, "engine": true,
+            "steering": false, "brake": true,
+            "smoothing-tc": 0.0
+          }
+        },
+        {
+          "name": "Wheel_RR", "type": "wheel", "enabled": true,
+          "parent-link": "Frame", "child-link": "Rear_Right",
+          "origin": { "xyz": "-1.15 0.6 0.0", "rpy-deg": "0 0 0" },
+          "wheel-settings": {
+            "normal-vector": "0.0 -1.0 0.0", "wheel-type": 0.0,
+            "coeff-of-friction": 0.0,
+            "coeff-of-wheel-torque": 0.040164, "engine": true,
+            "steering": false, "brake": true,
+            "smoothing-tc": 0.0
+          }
+        }
+        ],
+        "sensors": []
+      }
+    }
+  ],
+  "clock": { "type": "steppable", "step-ns": 3000000, "real-time-update-rate": 3000000, "pause-on-start": false },
+  "home-geo-point": { "latitude": 47.641468, "longitude": -122.140165, "altitude": 122.0 },
+  "segmentation": { "initialize-ids": true, "ignore-existing": false, "use-owner-name": true }
+}
+)";
+
 // -----------------------------------------------------------------------------
 // class FastPhysicsBody
 
@@ -959,6 +1049,74 @@ TEST(FastPhysicsModel, StepPhysicsBody) {
       EXPECT_NE(kin_robot.twist.linear.z(), vel_linear_z_robot);
     }
   }
+}
+
+TEST(FastPhysicsModel, CalcNextKinematicsWithWheelsPublishesPlanarMotion) {
+  // General description:
+  // Verifies that the wheeled ground model reports the planar velocity and
+  // acceleration it integrates, so GPS and IMU sensors and autopilots such as
+  // PX4 observe the rover's motion, including reverse.
+  // Arrange: load a four-wheel Ackermann rover facing east.
+  projectairsim::Simulator simulator;
+  simulator.LoadSceneWithJSON(rover_test_config);
+  auto& scene = simulator.GetScene();
+  auto actors = scene.GetActors();
+  ASSERT_EQ(actors.size(), 1);
+  auto& sim_robot = dynamic_cast<projectairsim::Robot&>(actors[0].get());
+  auto wheels = sim_robot.GetWheels();
+  ASSERT_EQ(wheels.size(), 4);
+
+  auto test_body = std::make_shared<projectairsim::TestFastPhysicsBody>(sim_robot);
+  projectairsim::Kinematics start_kin;
+  start_kin.pose.position = {1.0, 2.0, -0.5};
+  start_kin.pose.orientation =
+      projectairsim::TransformUtils::ToQuaternion(0., 0., M_PI / 2);
+  test_body->SetKinematics(start_kin);
+  std::shared_ptr<projectairsim::FastPhysicsBody> fp_body = test_body;
+  projectairsim::FastPhysicsModel model;
+
+  constexpr float kDtSec = 0.01f;
+  constexpr TimeNano kDtNanos = 10000000;
+  auto drive = [&](float engine, float steering) {
+    for (auto* wheel : wheels) {
+      wheel->UpdateActuatorOutput({engine, steering, 0.0f}, kDtNanos);
+    }
+    auto kin = model.CalcNextKinematicsWithWheels(
+        kDtSec, fp_body, test_body->GetKinematics().pose.position);
+    test_body->SetKinematics(kin);
+    return kin;
+  };
+
+  // Act: accelerate straight ahead.
+  projectairsim::Kinematics kin = drive(1.0f, 0.0f);
+  for (int i = 0; i < 49; ++i) kin = drive(1.0f, 0.0f);
+  const float speed = wheels[0]->GetRadius() * wheels[0]->GetRotatingSpeed();
+
+  // Assert: heading east (+y in NED) the velocity is along +y only.
+  ASSERT_GT(speed, 0.1f);
+  EXPECT_NEAR(kin.twist.linear.x(), 0.0f, 1e-4f);
+  EXPECT_NEAR(kin.twist.linear.y(), speed, 1e-4f);
+  EXPECT_FLOAT_EQ(kin.twist.linear.z(), 0.0f);
+  EXPECT_GT(kin.accels.linear.y(), 0.0f);
+  EXPECT_FLOAT_EQ(kin.accels.linear.z(), 0.0f);
+  EXPECT_GT(kin.pose.position.y(), 2.0f);
+  EXPECT_FLOAT_EQ(kin.pose.position.z(), -0.5f);
+
+  // Act: steer right while moving forward.
+  kin = drive(1.0f, 0.5f);
+
+  // Assert: positive steering turns right (positive NED yaw rate).
+  EXPECT_GT(kin.twist.angular.z(), 0.0f);
+  EXPECT_FLOAT_EQ(kin.twist.angular.x(), 0.0f);
+  EXPECT_FLOAT_EQ(kin.twist.angular.y(), 0.0f);
+
+  // Act: reverse throttle until the rover backs up.
+  for (int i = 0; i < 200; ++i) kin = drive(-1.0f, 0.0f);
+  const auto rpy = projectairsim::TransformUtils::ToRPY(kin.pose.orientation);
+  const projectairsim::Vector3 heading(std::cos(rpy[2]), std::sin(rpy[2]), 0.f);
+
+  // Assert: the velocity points against the heading.
+  EXPECT_LT(kin.twist.linear.dot(heading), -0.1f);
 }
 
 // TODO TEST(FastPhysicsModel, SetWrenchesOnPhysicsBody) {}

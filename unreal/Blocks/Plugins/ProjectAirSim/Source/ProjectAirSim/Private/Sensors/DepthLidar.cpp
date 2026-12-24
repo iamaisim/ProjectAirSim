@@ -108,8 +108,9 @@ void UDepthLidar::TickComponent(
     UnrealLogger::Log(
       projectairsim::LogLevel::kWarning,
       TEXT("[DepthLidar] Lidar '%S': publishing sweep point_count=%d intensity_count=%d laser_index_count=%d"),
-      Lidar.GetId().c_str(), PointCloud.size() / 3, IntensityCloud.size(),
-      LaserIndexCloud.size());
+      Lidar.GetId().c_str(), static_cast<int>(PointCloud.size() / 3),
+      static_cast<int>(IntensityCloud.size()),
+      static_cast<int>(LaserIndexCloud.size()));
 
     projectairsim::LidarMessage LidarMsg(
         CurSimTime, PointCloud, AzimuthElevationRangeCloud, SegmentationCloud,
@@ -654,8 +655,10 @@ void UDepthLidar::Simulate(float SimTimeDeltaSec) {
     UnrealLogger::Log(
         projectairsim::LogLevel::kWarning,
         TEXT("[DepthLidar] Lidar '%S': completed sweep accumulated_angle=%f point_count=%d intensity_count=%d laser_index_count=%d"),
-        Lidar.GetId().c_str(), AccumulatedSweepAngleDeg, PointCloud.size() / 3,
-        IntensityCloud.size(), LaserIndexCloud.size());
+        Lidar.GetId().c_str(), AccumulatedSweepAngleDeg,
+        static_cast<int>(PointCloud.size() / 3),
+        static_cast<int>(IntensityCloud.size()),
+        static_cast<int>(LaserIndexCloud.size()));
     SweepPointCloud.clear();
     SweepAzimuthElevationRangeCloud.clear();
     SweepSegmentationCloud.clear();

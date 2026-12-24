@@ -5,6 +5,8 @@
 
 #include "mavlink_api.hpp"
 
+#include <algorithm>
+
 #include <core_sim/actuators/gimbal.hpp>
 #include <json.hpp>
 
@@ -43,25 +45,11 @@ void MavLinkApi::LoadSettings(const Robot& robot) {
   const json& actuator_order_json =
       mavlink_api_settings_json.value("actuator-order", "[ ]"_json);
 
-  control_output_scales_.fill(1.0f);
-  try {
-    int output_idx = 0;
-    // Might be prudent to verify if these are actually actuators even if we
-    // document that it shouldn't be part of the actuator order list? the order
-    // corresponds to the control output pins of PX4 output and can lead to out
-    // of index issues if there are more than expected.
-    for (auto& actuator_json : actuator_order_json) {
-      std::string id = actuator_json.value("id", "");
-      float scale = actuator_json.value("scale", 1.0f);
-      const auto inserted = actuator_id_to_output_idx_map_.insert({id, output_idx});
-      if (inserted.second && output_idx < kControlOutputsCount) {
-        control_output_scales_[output_idx] = scale;
-      }
-      output_idx++;
-    }
-  } catch (...) {
-    throw;
-  }
+  // The list position is the PX4 output index unless an entry maps named
+  // channels to explicit outputs (see MavLinkActuatorOutputMap).
+  actuator_output_map_.Load(actuator_order_json);
+  const auto& scales = actuator_output_map_.GetScales();
+  std::copy(scales.begin(), scales.end(), control_output_scales_.begin());
 
   // serial/hitl settings
   connection_info_.use_serial = mavlink_api_settings_json.value(
@@ -121,6 +109,11 @@ void MavLinkApi::LoadSettings(const Robot& robot) {
       mavlink_api_settings_json.value(
           "timeout-lock-step-hil-actuator-control-ms",
           connection_info_.timeout_lock_step_hil_actuator_control_ms);
+
+  connection_info_.lock_step_actuator_period_ms =
+      std::max(0.0, mavlink_api_settings_json.value(
+                        "lock-step-actuator-period-ms",
+                        connection_info_.lock_step_actuator_period_ms));
 
   const double hil_gps_update_rate_hz =
       mavlink_api_settings_json.value("hil-gps-update-rate-hz", 0.0);
@@ -341,7 +334,7 @@ void MavLinkApi::Update() {
     }
 
     // wait for px4 to respond with actuator message
-    if (lock_step_active_ || pacing_with_px4_) {
+    if ((lock_step_active_ || pacing_with_px4_) && IsActuatorUpdateDue()) {
       std::unique_lock<std::mutex> ul(mutex_received_actuator_controls_);
 
       if (!cv_received_actuator_controls_.wait_for(
@@ -429,8 +422,12 @@ void MavLinkApi::InitializeGimbalStatus(const Robot& robot) {
 }
 
 int MavLinkApi::GetControlSignalIndex(const std::string& actuator_id) {
-  auto actuator_map_itr = actuator_id_to_output_idx_map_.find(actuator_id);
-  if (actuator_map_itr == actuator_id_to_output_idx_map_.end()) {
+  return GetControlSignalIndex(actuator_id, 0);
+}
+
+int MavLinkApi::GetControlSignalIndex(const std::string& actuator_id,
+                                      size_t signal_offset) {
+  if (!actuator_output_map_.Contains(actuator_id)) {
     GetLogger().LogWarning(
         GetControllerName(),
         "MavLinkApi::GetControlSignal() called for invalid actuator: %s",
@@ -438,7 +435,7 @@ int MavLinkApi::GetControlSignalIndex(const std::string& actuator_id) {
     return -1;
   }
 
-  return actuator_map_itr->second;
+  return actuator_output_map_.GetOutputIndex(actuator_id, signal_offset);
 }
 
 void MavLinkApi::GetControlSignalSnapshot(std::vector<float>& control_signals) {
@@ -1874,6 +1871,21 @@ TimeMicro MavLinkApi::GetSimTimeMicros(void) {
   }
 }
 
+bool MavLinkApi::IsActuatorUpdateDue() const {
+  // PX4 answers HIL_SENSOR only when its actuator outputs update. A controller
+  // slower than the sim step, such as rover_ackermann at 100 Hz, skips steps,
+  // so wait only once a full period has passed since the last reply. Earlier
+  // replies still arrive asynchronously and update the outputs.
+  if (connection_info_.lock_step_actuator_period_ms <= 0.0 ||
+      last_actuator_time_ == 0) {
+    return true;
+  }
+  const auto period_us = static_cast<TimeMicro>(
+      connection_info_.lock_step_actuator_period_ms * 1000.0);
+  return (sim_time_us_ - static_cast<TimeMicro>(last_actuator_time_)) >=
+         period_us;
+}
+
 void MavLinkApi::HandleLockStep(void) {
   {
     std::lock_guard<std::mutex> lg(mutex_received_actuator_controls_);
@@ -1906,6 +1918,15 @@ void MavLinkApi::ProcessMavMessages(const mavlinkcom::MavLinkMessage& msg) {
   if (msg.msgid == HeartbeatMessage.msgid) {
     std::lock_guard<std::mutex> guard_heartbeat(heartbeat_mutex_);
 
+    HeartbeatMessage.decode(msg);
+    // Arming state and vehicle type come from the autopilot only. PX4 forwards
+    // ground station heartbeats, whose base_mode would disarm the vehicle and
+    // zero its actuator outputs between HIL_ACTUATOR_CONTROLS messages.
+    if (!IsAutopilotHeartbeat(HeartbeatMessage.type,
+                              HeartbeatMessage.autopilot)) {
+      return;
+    }
+
     heartbeat_messages_received_count_ = heartbeat_messages_received_count_ + 1;
     if (heartbeat_messages_received_count_ < 4) {
       GetLogger().LogTrace(
@@ -1913,8 +1934,6 @@ void MavLinkApi::ProcessMavMessages(const mavlinkcom::MavLinkMessage& msg) {
           "ProcessMavMessages: received heartbeat message. count: %d",
           heartbeat_messages_received_count_);
     }
-
-    HeartbeatMessage.decode(msg);
 
     bool armed =
         (HeartbeatMessage.base_mode &
@@ -1927,6 +1946,7 @@ void MavLinkApi::ProcessMavMessages(const mavlinkcom::MavLinkMessage& msg) {
 
       vehicle_type_ = static_cast<mavlinkcom::MAV_TYPE>(HeartbeatMessage.type);
       if (vehicle_type_ != mavlinkcom::MAV_TYPE::MAV_TYPE_GENERIC &&
+          vehicle_type_ != mavlinkcom::MAV_TYPE::MAV_TYPE_GROUND_ROVER &&
           vehicle_type_ != mavlinkcom::MAV_TYPE::MAV_TYPE_QUADROTOR &&
           vehicle_type_ != mavlinkcom::MAV_TYPE::MAV_TYPE_HEXAROTOR &&
           vehicle_type_ !=
@@ -2591,6 +2611,9 @@ void MavLinkApi::NormalizeRotorControls() {
     // Note: As of v1.12.3, PX4 doesn't properly set the vehicle type in the
     // heartbeat message sent to simulators, so all vehicles are treated as
     // generic.
+    num_rotors_to_normalize = 0;
+  } else if (vehicle_type_ == mavlinkcom::MAV_TYPE::MAV_TYPE_GROUND_ROVER) {
+    // Rover outputs are signed throttle and steering, not rotor speeds.
     num_rotors_to_normalize = 0;
   } else if (vehicle_type_ == mavlinkcom::MAV_TYPE::MAV_TYPE_QUADROTOR ||
              vehicle_type_ ==

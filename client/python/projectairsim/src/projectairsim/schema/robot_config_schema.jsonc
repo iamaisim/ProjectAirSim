@@ -573,9 +573,34 @@
         "properties": {
           "id": { "type": "string" },
           "initial-value": { "type": "number" },
-          "scale": { "type": "number", "default": 1.0 }
+          "scale": { "type": "number", "default": 1.0 },
+          //PX4 only: outputs for the named channels of a multi-channel actuator
+          "channels": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "engine": { "$ref": "#/definitions/actuator-channel-output" },
+              "throttle": { "$ref": "#/definitions/actuator-channel-output" },
+              "steering": { "$ref": "#/definitions/actuator-channel-output" },
+              "brake": { "$ref": "#/definitions/actuator-channel-output" }
+            }
+          }
         }
       }
+    },
+    "actuator-channel-output": {
+      "oneOf": [
+        { "type": "integer", "minimum": 0, "maximum": 15 },
+        {
+          "type": "object",
+          "required": [ "output" ],
+          "additionalProperties": false,
+          "properties": {
+            "output": { "type": "integer", "minimum": 0, "maximum": 15 },
+            "scale": { "type": "number" }
+          }
+        }
+      ]
     },
     "px4-settings": {
       "type": "object",
@@ -592,6 +617,7 @@
         "timeout-lock-step-update-ms": { "type": "integer" },
         "timeout-lock-step-actuator-ms": { "type": "integer" },
         "timeout-lock-step-hil-actuator-control-ms": { "type": "integer" },
+        "lock-step-actuator-period-ms": { "type": "number", "minimum": 0 },
         "hil-gps-update-rate-hz": { "type": "number", "minimum": 0 },
         "actuator-order": { "$ref": "#/definitions/actuator-order" },
         "parameters": { "$ref": "#/definitions/px4-params" }
@@ -681,6 +707,12 @@
         "control-signal-index": {
           "description": "Element to select when the controller returns more than one signal for this actuator",
           "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
+        "max-speed": {
+          "description": "For the throttle of a Chaos vehicle: speed in m/s that a signal of 1 asks for. Project AirSim then throttles or brakes to hold signal * max-speed. 0 passes the signal on as the throttle",
+          "type": "number",
           "minimum": 0,
           "default": 0
         }

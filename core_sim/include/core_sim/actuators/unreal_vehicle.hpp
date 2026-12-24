@@ -31,6 +31,15 @@ class UnrealVehicleActuator : public Actuator {
   int GetControlSignalIndex() const;
   float GetControlSignal() const;
 
+  // Speed, in m/s, that a control signal of 1 asks for. 0 (the default) means
+  // that the signal is not a speed.
+  float GetMaxSpeed() const;
+
+  // Signed throttle in [-1, 1] that brings the vehicle to the speed asked for
+  // by the control signal; a throttle against the motion means brake. Call once
+  // per tick, only when GetMaxSpeed() is positive.
+  float UpdateSpeedThrottle(float forward_speed, float dt_sec);
+
   // Robot dispatch supplies the single channel already selected by its cache.
   void UpdateActuatorOutput(const ControlSignals& control_signals,
                             const TimeNano sim_dt_nanos) override;

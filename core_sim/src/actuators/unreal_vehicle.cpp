@@ -4,7 +4,9 @@
 
 #include "core_sim/actuators/unreal_vehicle.hpp"
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <utility>
@@ -53,6 +55,38 @@ class UnrealVehicleActuator::Impl : public ActuatorImpl {
   int GetParameterIndex() const { return parameter_index_; }
   int GetControlSignalIndex() const { return control_signal_index_; }
   float GetControlSignal() const { return control_signal_.load(); }
+  float GetMaxSpeed() const { return max_speed_; }
+
+  float UpdateSpeedThrottle(float forward_speed, float dt_sec) {
+    constexpr float kStopSpeed = 0.05f;  // Slower targets mean "stop", m/s
+    constexpr float kHoldSpeed = 0.5f;   // The vehicle holds itself below it
+    constexpr float kP = 0.15f;          // Throttle per m/s of error
+    constexpr float kI = 0.05f;          // Throttle per m of error
+    constexpr float kMaxIntegral = 0.5f;
+    constexpr float kMinStopBrake = 0.15f;
+
+    const float target =
+        std::clamp(control_signal_.load(), -1.0f, 1.0f) * max_speed_;
+    const float direction = target < 0.0f ? -1.0f : 1.0f;
+    if (std::abs(target) < kStopSpeed) {
+      speed_integral_ = 0.0f;
+      if (std::abs(forward_speed) < kHoldSpeed) return 0.0f;
+      const float brake =
+          std::clamp(kP * std::abs(forward_speed), kMinStopBrake, 1.0f);
+      return forward_speed > 0.0f ? -brake : brake;
+    }
+
+    // Start each direction afresh, and do not wind up at full throttle.
+    if (speed_integral_ * direction < 0.0f) speed_integral_ = 0.0f;
+    const float error = target - forward_speed;
+    const float unlimited = kP * error + speed_integral_;
+    if (std::abs(unlimited) < 1.0f) {
+      const float integral = speed_integral_ + kI * error * dt_sec;
+      speed_integral_ = direction * std::clamp(direction * integral, 0.0f,
+                                               kMaxIntegral);
+    }
+    return std::clamp(unlimited, -1.0f, 1.0f);
+  }
 
   void SetControlSignal(float control_signal) {
     if (enabled_) control_signal_.store(control_signal);
@@ -83,6 +117,8 @@ class UnrealVehicleActuator::Impl : public ActuatorImpl {
   int parameter_index_ = -1;
   int control_signal_index_ = 0;
   std::atomic<float> control_signal_{0.0f};
+  float max_speed_ = 0.0f;
+  float speed_integral_ = 0.0f;  // Used only by the thread that ticks Unreal
 };
 
 UnrealVehicleActuator::UnrealVehicleActuator()
@@ -116,6 +152,16 @@ float UnrealVehicleActuator::GetControlSignal() const {
       ->GetControlSignal();
 }
 
+float UnrealVehicleActuator::GetMaxSpeed() const {
+  return static_cast<UnrealVehicleActuator::Impl*>(pimpl_.get())->GetMaxSpeed();
+}
+
+float UnrealVehicleActuator::UpdateSpeedThrottle(float forward_speed,
+                                                 float dt_sec) {
+  return static_cast<UnrealVehicleActuator::Impl*>(pimpl_.get())
+      ->UpdateSpeedThrottle(forward_speed, dt_sec);
+}
+
 void UnrealVehicleActuator::UpdateActuatorOutput(
     const ControlSignals& control_signals, const TimeNano /*sim_dt_nanos*/) {
   static_cast<UnrealVehicleActuator::Impl*>(pimpl_.get())
@@ -146,6 +192,8 @@ void UnrealVehicleActuator::Loader::Load(const json& json) {
       settings_json, Constant::Config::parameter_index, -1);
   impl_.control_signal_index_ = JsonUtils::GetInteger(
       settings_json, Constant::Config::control_signal_index, 0);
+  impl_.max_speed_ = JsonUtils::GetNumber<float>(
+      settings_json, Constant::Config::max_speed, 0.0f);
 
   if (impl_.parameter_index_ < 0) {
     throw Error(
@@ -154,6 +202,9 @@ void UnrealVehicleActuator::Loader::Load(const json& json) {
   if (impl_.control_signal_index_ < 0) {
     throw Error(
         "Unreal vehicle actuator control signal index must be non-negative.");
+  }
+  if (impl_.max_speed_ < 0.0f) {
+    throw Error("Unreal vehicle actuator max speed must be non-negative.");
   }
 
   impl_.is_loaded_ = true;

@@ -1118,21 +1118,50 @@ bool AUnrealRobot::SetBrakes(float Value) {
   return QueueWheeledVehicleControl(2, Value);
 }
 
-void AUnrealRobot::ApplyThrottle(float Value) {
-  if (ProjectAirSimVehicleMovement != nullptr) {
-    ProjectAirSimVehicleMovement->SetThrottleInput(Value);
+void AUnrealRobot::ApplyChaosThrottleAndBrake(float Throttle, float Brake) {
+  if (ProjectAirSimVehicleMovement == nullptr) return;
+
+  // Controllers (SimpleDrive, PX4 rovers) command throttle in [-1, 1], with
+  // negative values for reverse; PX4 rovers have no brake output and slow
+  // down with a throttle against the motion. Chaos drives backwards only in
+  // a reverse gear and, with bReverseAsBrake off, neither brakes on an
+  // opposite throttle nor selects that gear itself. So, like a driver:
+  // - a throttle against the direction of travel brakes until the vehicle is
+  //   below kStopSpeedCmPerSec (Chaos's StopThreshold); then the gear follows
+  //   the throttle sign;
+  // - a zero throttle keeps the current gear and, below kHoldSpeedCmPerSec,
+  //   holds the vehicle with the brake. At zero throttle Chaos only coasts,
+  //   which takes many seconds to stop from walking speed.
+  constexpr float kStopSpeedCmPerSec = 10.0f;
+  constexpr float kHoldSpeedCmPerSec = 50.0f;
+  const float ForwardSpeed = ProjectAirSimVehicleMovement->GetForwardSpeed();
+  float ThrottleOut = FMath::Abs(Throttle);
+  float BrakeOut = Brake;
+  const int32 Direction = Throttle > KINDA_SMALL_NUMBER    ? 1
+                          : Throttle < -KINDA_SMALL_NUMBER ? -1
+                                                           : 0;
+  if (Direction == 0) {
+    if (FMath::Abs(ForwardSpeed) < kHoldSpeedCmPerSec) {
+      BrakeOut = 1.0f;
+    }
+  } else if (Direction * ForwardSpeed < -kStopSpeedCmPerSec) {
+    ThrottleOut = 0.0f;
+    BrakeOut = FMath::Max(Brake, FMath::Abs(Throttle));
+  } else {
+    const int32 Gear = ProjectAirSimVehicleMovement->GetTargetGear();
+    if (Direction < 0 && Gear >= 0) {
+      ProjectAirSimVehicleMovement->SetTargetGear(-1, /*bImmediate=*/true);
+    } else if (Direction > 0 && Gear < 0) {
+      ProjectAirSimVehicleMovement->SetTargetGear(1, /*bImmediate=*/true);
+    }
   }
+  ProjectAirSimVehicleMovement->SetThrottleInput(ThrottleOut);
+  ProjectAirSimVehicleMovement->SetBrakeInput(BrakeOut);
 }
 
 void AUnrealRobot::ApplySteering(float Value) {
   if (ProjectAirSimVehicleMovement != nullptr) {
     ProjectAirSimVehicleMovement->SetSteeringInput(Value);
-  }
-}
-
-void AUnrealRobot::ApplyBrake(float Value) {
-  if (ProjectAirSimVehicleMovement != nullptr) {
-    ProjectAirSimVehicleMovement->SetBrakeInput(Value);
   }
 }
 
@@ -1244,8 +1273,7 @@ void AUnrealRobot::TickProjectAirSimVehicle(float DeltaTime) {
         // Feed Chaos when mechanical simulation is enabled. Otherwise use the
         // direct-force fallback, but never apply both propulsion paths.
         if (ProjectAirSimVehicleMovement != nullptr) {
-          ProjectAirSimVehicleMovement->SetThrottleInput(Throttle);
-          ProjectAirSimVehicleMovement->SetBrakeInput(Brake);
+          ApplyChaosThrottleAndBrake(Throttle, Brake);
           ProjectAirSimVehicleMovement->SetSteeringInput(Steering);
 
           if (ProjectAirSimVehicleMovement->bMechanicalSimEnabled) {
@@ -1295,10 +1323,18 @@ void AUnrealRobot::TickProjectAirSimVehicle(float DeltaTime) {
         continue;
       }
 
-      const auto& UnrealVehicleActuator =
-          static_cast<const projectairsim::UnrealVehicleActuator&>(Actuator);
-      Parameters.Add(UnrealVehicleActuator.GetParameterIndex(),
-                     UnrealVehicleActuator.GetControlSignal());
+      auto& UnrealVehicleActuator =
+          static_cast<projectairsim::UnrealVehicleActuator&>(Actuator);
+      float Value = UnrealVehicleActuator.GetControlSignal();
+      if (UnrealVehicleActuator.GetMaxSpeed() > 0.0f &&
+          ProjectAirSimVehicleMovement != nullptr) {
+        // The signal is a speed: find the throttle, or brake, that reaches it.
+        constexpr float kMetersPerCm = 0.01f;
+        Value = UnrealVehicleActuator.UpdateSpeedThrottle(
+            ProjectAirSimVehicleMovement->GetForwardSpeed() * kMetersPerCm,
+            DeltaTime);
+      }
+      Parameters.Add(UnrealVehicleActuator.GetParameterIndex(), Value);
     }
 
     for (const auto& Parameter : Parameters) {
@@ -1395,9 +1431,8 @@ void AUnrealRobot::TickProjectAirSimVehicle(float DeltaTime) {
       }
     }
 
-    ApplyThrottle(Throttle);
+    ApplyChaosThrottleAndBrake(Throttle, Brake);
     ApplySteering(Steering);
-    ApplyBrake(Brake);
     if (ProjectAirSimVehicleMovement != nullptr) {
       const bool bMechanicalSimEnabled =
           ProjectAirSimVehicleMovement->bMechanicalSimEnabled;

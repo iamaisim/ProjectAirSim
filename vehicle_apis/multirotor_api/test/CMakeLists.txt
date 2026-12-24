@@ -25,6 +25,8 @@ add_executable(
     gtest_path_completion.cpp
     gtest_jsbsim_api.cpp
     gtest_matlab_controller.cpp
+    gtest_mavlink_actuator_output_map.cpp
+    gtest_mavlink_heartbeat_filter.cpp
 )
 
 set_target_properties(

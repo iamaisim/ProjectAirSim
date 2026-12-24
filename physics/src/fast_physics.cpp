@@ -469,8 +469,23 @@ Kinematics FastPhysicsModel::CalcNextKinematicsWithWheels(
   kin.pose.position.y() += dm_per_sec_y * dt_sec;
   kin.pose.position.z() = landed_position.z();
 
-  // Update velocities
-  kin.twist.angular.z() = dradians_yaw / dt_sec;
+  // Update velocities and accelerations in the world frame so that sensors
+  // (GPS velocity, IMU specific force) and autopilots see the planar motion.
+  // The rover stays on the ground, so vertical and tilt rates are zero.
+  const Vector3 prev_linear_vel = kin.twist.linear;
+  const Vector3 prev_angular_vel = kin.twist.angular;
+  kin.twist.linear = Vector3(dm_per_sec_x, dm_per_sec_y, 0.0f);
+  kin.twist.angular = Vector3(0.0f, 0.0f, dt_sec > 0 ? dradians_yaw / dt_sec : 0.0f);
+  if (dt_sec > 0) {
+    kin.accels.linear = (kin.twist.linear - prev_linear_vel) / dt_sec;
+    kin.accels.linear.z() = 0.0f;
+    kin.accels.angular = (kin.twist.angular - prev_angular_vel) / dt_sec;
+    kin.accels.angular.x() = 0.0f;
+    kin.accels.angular.y() = 0.0f;
+  } else {
+    kin.accels.linear = Vector3::Zero();
+    kin.accels.angular = Vector3::Zero();
+  }
 
   return kin;
 }

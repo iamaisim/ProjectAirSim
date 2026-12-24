@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Optional `lumen-gi-enabled` / `lumen-reflections-enabled` camera capture settings so RGB captures match the viewport's Lumen GI and reflections by default ([#181](https://github.com/iamaisim/ProjectAirSim/pull/181))
 - Tile-map support classes (`ATileCameraActor`, `ATileHttpServerActor`, `UTileMercatorLibrary`) and documentation for use with QGroundControl custom maps ([#112](https://github.com/iamaisim/ProjectAirSim/pull/112))
 
+- Optional `max-speed` for `unreal-vehicle` actuators: the control signal of a Chaos vehicle's throttle sets a speed, so PX4 rovers brake and steer correctly in go-to and missions
 ### Changed
 - Updated the pinned JSBSim dependency from v1.1.12 to v1.3.3
 

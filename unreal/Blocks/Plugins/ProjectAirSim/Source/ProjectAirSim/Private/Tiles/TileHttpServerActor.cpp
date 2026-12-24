@@ -73,16 +73,16 @@ bool ATileHttpServerActor::StartServer() {
 
   const FString Route = FString::Printf(TEXT("%s/:z/:x/:y"), *RoutePrefix);
   const FString Key = FString::Printf(TEXT("%d%s"), Port, *Route);
-  if (TWeakObjectPtr<ATileHttpServerActor>* Owner = TileRouteOwners().Find(Key)) {
-    if (Owner->IsValid() && Owner->Get() != this) {
+  if (TWeakObjectPtr<ATileHttpServerActor>* RouteOwner = TileRouteOwners().Find(Key)) {
+    if (RouteOwner->IsValid() && RouteOwner->Get() != this) {
       LastError = FString::Printf(
           TEXT("Tile server route %s on port %d is already served by %s."),
-          *Route, Port, *Owner->Get()->GetName());
+          *Route, Port, *RouteOwner->Get()->GetName());
       UE_LOG(LogTileHttpServer, Warning, TEXT("%s"), *LastError);
       return false;
     }
     // The route is still bound from an earlier start; take it over.
-    *Owner = this;
+    *RouteOwner = this;
   } else {
     FHttpServerModule& HttpServerModule = FHttpServerModule::Get();
     // Listeners must be enabled before GetHttpRouter() so that it binds the
@@ -108,15 +108,15 @@ bool ATileHttpServerActor::StartServer() {
 #endif
         [Key](const FHttpServerRequest& Request,
               const FHttpResultCallback& OnComplete) {
-          const TWeakObjectPtr<ATileHttpServerActor>* Owner =
+          const TWeakObjectPtr<ATileHttpServerActor>* RouteOwner =
               TileRouteOwners().Find(Key);
-          if (!Owner || !Owner->IsValid()) {
+          if (!RouteOwner || !RouteOwner->IsValid()) {
             OnComplete(FHttpServerResponse::Error(
                 EHttpServerResponseCodes::ServiceUnavail,
                 TEXT("ServiceUnavailable"), TEXT("Tile server stopped")));
             return true;
           }
-          return Owner->Get()->HandleTileRequest(Request, OnComplete);
+          return RouteOwner->Get()->HandleTileRequest(Request, OnComplete);
         });
     const FHttpRouteHandle Handle =
         Router->BindRoute(FHttpPath(Route), EHttpServerRequestVerbs::VERB_GET,
@@ -145,10 +145,10 @@ void ATileHttpServerActor::StopServer() {
   // Release the route instead of unbinding it (see TileRouteOwners()); it then
   // answers 503 until a server starts on it again. StopAllListeners() is not
   // called because it would also stop every other HTTP listener in the process.
-  if (TWeakObjectPtr<ATileHttpServerActor>* Owner =
+  if (TWeakObjectPtr<ATileHttpServerActor>* RouteOwner =
           TileRouteOwners().Find(ActiveRouteKey)) {
-    if (!Owner->IsValid() || Owner->Get() == this) {
-      Owner->Reset();
+    if (!RouteOwner->IsValid() || RouteOwner->Get() == this) {
+      RouteOwner->Reset();
     }
   }
   ActiveRouteKey.Reset();

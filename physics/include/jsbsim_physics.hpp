@@ -37,7 +37,6 @@ class JSBSimPhysicsBody : public BasePhysicsBody {
   void WriteRobotData(const Kinematics& kinematics,
                       TimeNano external_time_stamp = -1);
 
-  bool IsStillGrounded();
   bool IsLandingCollision();
   bool NeedsCollisionResponse(const Kinematics& next_kin);
 
@@ -50,7 +49,6 @@ class JSBSimPhysicsBody : public BasePhysicsBody {
 
   Robot sim_robot_;
 
-  bool is_grounded_;
   Vector3 env_gravity_;
   float env_air_density_;
   Vector3 env_wind_velocity_;
@@ -62,13 +60,23 @@ class JSBSimPhysicsBody : public BasePhysicsBody {
   CollisionInfo collision_info_;  
 
   static constexpr float kGroundCollisionAxisTol = 0.01f;
-  static constexpr float kCollisionOffset = 0.001f;  // land with 1 mm air gap
+  // NED normal of the steepest slope treated as ground (45 deg)
+  static constexpr float kMaxGroundSlopeNormalZ = -0.7071f;
+  // How far a surface may be from JSBSim's ground and still be that ground
+  static constexpr float kGroundHeightTolerance = 0.5f;
 
  private:
   void EnsureJSBSimInitialized();
   void InitializeJSBSim();
   bool IsTakeoffCommandActive() const;
   void SyncJSBSimStateToKinematics(const Kinematics& kinematics);
+  // Takes mass and inertia from JSBSim, which owns them (they change with fuel)
+  void UpdateMassPropertiesFromModel();
+  bool IsModelTouchingGround() const;
+  // Whether JSBSim's ground reactions hold the vehicle on the surface that was
+  // hit. False for models without contacts and for roofs and other objects that
+  // JSBSim's ground does not include.
+  bool IsHitOnModelGround() const;
   Kinematics GetKinematicsFromModel();
   Vector3 GetModelAngularAcceleration();
   Vector3 GetModelLinearAcceleration();

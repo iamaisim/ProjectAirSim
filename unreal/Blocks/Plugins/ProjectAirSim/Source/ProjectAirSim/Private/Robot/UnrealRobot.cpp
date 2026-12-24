@@ -49,6 +49,7 @@
 #include "core_sim/math_utils.hpp"
 #include "core_sim/physics_common_types.hpp"
 #include "core_sim/transforms/transform_utils.hpp"
+#include "vehicle_collision.hpp"
 
 namespace projectairsim = microsoft::projectairsim;
 
@@ -308,14 +309,16 @@ namespace {
 constexpr float kGroundClampTraceDistanceCm = 1000000.0f;
 constexpr float kGroundClampOffsetCm = 1.0f;
 
-bool TryGetGroundZAtXY(UWorld* World, AActor* IgnoredActor,
-                       const FVector& Location, float& OutGroundZ) {
+// Finds the ground at Location's XY, searching down from StartZ. Anything above
+// StartZ (ceilings, bridges) is not ground.
+bool TryGetGroundAtXY(UWorld* World, AActor* IgnoredActor,
+                      const FVector& Location, float StartZ,
+                      FHitResult& OutHit) {
   if (World == nullptr) return false;
 
-  const FVector StartTrace(Location.X, Location.Y,
-                           Location.Z + kGroundClampTraceDistanceCm);
+  const FVector StartTrace(Location.X, Location.Y, StartZ);
   const FVector EndTrace(Location.X, Location.Y,
-                         Location.Z - kGroundClampTraceDistanceCm);
+                         StartZ - kGroundClampTraceDistanceCm);
 
   FCollisionQueryParams TraceParams;
   TraceParams.bTraceComplex = true;
@@ -324,20 +327,18 @@ bool TryGetGroundZAtXY(UWorld* World, AActor* IgnoredActor,
     TraceParams.AddIgnoredActor(IgnoredActor);
   }
 
-  FHitResult HitResult(ForceInit);
+  OutHit = FHitResult(ForceInit);
   bool bWasHit = World->LineTraceSingleByChannel(
-      HitResult, StartTrace, EndTrace, ECC_Visibility, TraceParams,
+      OutHit, StartTrace, EndTrace, ECC_Visibility, TraceParams,
       FCollisionResponseParams::DefaultResponseParam);
   if (!bWasHit) {
     bWasHit = World->LineTraceSingleByChannel(
-        HitResult, StartTrace, EndTrace, ECC_WorldStatic, TraceParams,
+        OutHit, StartTrace, EndTrace, ECC_WorldStatic, TraceParams,
         FCollisionResponseParams::DefaultResponseParam);
   }
 
-  if (!bWasHit || !HitResult.bBlockingHit) return false;
-
-  OutGroundZ = HitResult.ImpactPoint.Z;
-  return std::isfinite(OutGroundZ);
+  return bWasHit && OutHit.bBlockingHit && !OutHit.bStartPenetrating &&
+         std::isfinite(OutHit.ImpactPoint.Z);
 }
 
 float GetMeshBoundsMinWorldZ(UStaticMeshComponent* Component,
@@ -374,16 +375,21 @@ float GetMeshBoundsMinWorldZ(UStaticMeshComponent* Component,
   return MinWorldZ;
 }
 
+// Keeps the mesh above the ground. If it had sunk into it, OutGroundHit is the
+// contact: the sweep cannot report it because it moves to the clamped location.
 FVector ClampRootMeshToGround(UUnrealRobotLink* RootLink,
-                              const FVector& Location,
-                              const FRotator& Rotation) {
-  float GroundZ = 0.0f;
+                              const FVector& Location, const FRotator& Rotation,
+                              float TraceStartZ, FHitResult& OutGroundHit) {
+  OutGroundHit = FHitResult(ForceInit);
+  FHitResult Ground;
   if (RootLink == nullptr ||
-      !TryGetGroundZAtXY(RootLink->GetWorld(), RootLink->GetOwner(), Location,
-                         GroundZ)) {
+      !TryGetGroundAtXY(RootLink->GetWorld(), RootLink->GetOwner(), Location,
+                        TraceStartZ, Ground) ||
+      Cast<AUnrealRobot>(Ground.GetActor()) != nullptr) {
     return Location;
   }
 
+  const float GroundZ = Ground.ImpactPoint.Z;
   const float MinWorldZ = GetMeshBoundsMinWorldZ(RootLink, Location, Rotation);
   const float MinAllowedZ = GroundZ + kGroundClampOffsetCm;
   if (MinWorldZ >= MinAllowedZ) {
@@ -392,6 +398,10 @@ FVector ClampRootMeshToGround(UUnrealRobotLink* RootLink,
 
   FVector ClampedLocation = Location;
   ClampedLocation.Z += MinAllowedZ - MinWorldZ;
+  if (MinWorldZ < GroundZ) {
+    OutGroundHit = Ground;
+    OutGroundHit.Location = ClampedLocation;
+  }
   return ClampedLocation;
 }
 
@@ -519,10 +529,19 @@ void AUnrealRobot::OnCollisionHit(UPrimitiveComponent* HitComponent,
             projectairsim::TransformUtils::ToMeters(projectairsim::Vector3(
                 Hit.ImpactPoint.X, Hit.ImpactPoint.Y, Hit.ImpactPoint.Z)));
 
+    // Hit.Location is where the moving actor stopped. When another robot ran
+    // into this one that is the other robot's location, so use our own.
+    AUnrealRobot* OtherRobot = Cast<AUnrealRobot>(OtherActor);
+    const bool bWasStruckByRobot = HitComponent == RobotRootLink &&
+                                   !bIsMovingRootLink && OtherRobot != nullptr;
+    const FVector Location = bWasStruckByRobot
+                                 ? RobotRootLink->GetComponentLocation()
+                                 : FVector(Hit.Location);
+
     // NEU_cm -> NEU_m -> NED_m
     NewCollisionInfo.position = projectairsim::TransformUtils::NeuToNedLinear(
         projectairsim::TransformUtils::ToMeters(projectairsim::Vector3(
-            Hit.Location.X, Hit.Location.Y, Hit.Location.Z)));
+            Location.X, Location.Y, Location.Z)));
 
     // cm -> m
     NewCollisionInfo.penetration_depth =
@@ -536,6 +555,23 @@ void AUnrealRobot::OnCollisionHit(UPrimitiveComponent* HitComponent,
         Cast<class UPrimitiveComponent>(OtherActor->GetRootComponent());
     NewCollisionInfo.segmentation_id =
         OtherRootComp ? OtherRootComp->CustomDepthStencilValue : -1;
+
+    if (OtherRobot != nullptr && OtherRobot->RobotRootLink != nullptr &&
+        projectairsim::CanExchangeCollisionImpulse(SimRobot,
+                                                   OtherRobot->SimRobot)) {
+      NewCollisionInfo.exchanges_momentum = true;
+      // Both robots get this callback; the one that moved handles the hit
+      if (HitComponent == RobotRootLink && bIsMovingRootLink) {
+        const FVector OtherLocation =
+            OtherRobot->RobotRootLink->GetComponentLocation();
+        projectairsim::ExchangeCollisionImpulse(
+            SimRobot, OtherRobot->SimRobot, NewCollisionInfo.normal,
+            NewCollisionInfo.impact_point, NewCollisionInfo.position,
+            projectairsim::TransformUtils::NeuToNedLinear(
+                projectairsim::TransformUtils::ToMeters(projectairsim::Vector3(
+                    OtherLocation.X, OtherLocation.Y, OtherLocation.Z))));
+      }
+    }
 
     SimRobot.UpdateCollisionInfo(NewCollisionInfo);
 
@@ -1675,13 +1711,29 @@ void AUnrealRobot::MoveRobotToUnrealPose(bool bUseCollisionSweep) {
   const FRotator TgtRot = UnrealHelpers::ToFRotator(TgtPose.orientation);
 
   if (SimRobot.GetPhysicsType() == projectairsim::PhysicsType::kJSBSimPhysics) {
-    TgtLocNEU = ClampRootMeshToGround(RobotRootLink, TgtLocNEU, TgtRot);
+    // Search for the ground from the top of the vehicle where it is now. Without
+    // a sweep it may be placed anywhere, so consider the new location too.
+    const float HalfHeight = RobotRootLink->Bounds.BoxExtent.Z;
+    float TraceStartZ = RobotRootLink->Bounds.Origin.Z + HalfHeight;
+    if (!bUseCollisionSweep) {
+      TraceStartZ = std::max(TraceStartZ,
+                             static_cast<float>(TgtLocNEU.Z) + HalfHeight);
+    }
+    FHitResult GroundHit;
+    TgtLocNEU = ClampRootMeshToGround(RobotRootLink, TgtLocNEU, TgtRot,
+                                      TraceStartZ, GroundHit);
+    if (bUseCollisionSweep && GroundHit.bBlockingHit) {
+      OnCollisionHit(RobotRootLink, GroundHit.GetActor(),
+                     GroundHit.GetComponent(), FVector::ZeroVector, GroundHit);
+    }
   }
 
   // Move UE position
+  bIsMovingRootLink = true;
   RobotRootLink->SetWorldLocationAndRotation(TgtLocNEU, TgtRot,
                                              bUseCollisionSweep, nullptr,
                                              ETeleportType::TeleportPhysics);
+  bIsMovingRootLink = false;
   // If 'bUseCollisionSweep' is true, collision hits during
   // SetWorldLocationAndRotation will be handled by the
   // callback AUnrealRobot::OnCollisionHit() with the FHitResult info

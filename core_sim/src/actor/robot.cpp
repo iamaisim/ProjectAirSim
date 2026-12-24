@@ -153,6 +153,11 @@ class Robot::Impl : public ActorImpl {
   const Environment& GetEnvironment() const;
   const CollisionInfo& GetCollisionInfo() const;
   CollisionInfo GetCollisionInfoSnapshot();
+  CollisionBodyState GetCollisionBodyState();
+  void SetCollisionBodyProperties(const CollisionBodyProperties& properties);
+  void SetCollisionImpulse(const CollisionImpulse& impulse);
+  std::optional<CollisionImpulse> GetCollisionImpulse();
+  void ClearCollisionImpulse();
   const Vector3& GetExternalForce() const;
 
   // Pull API event accumulation
@@ -219,6 +224,8 @@ class Robot::Impl : public ActorImpl {
   Kinematics kinematics_;
   Environment environment_;
   CollisionInfo collision_info_;
+  CollisionBodyProperties collision_body_properties_;
+  std::optional<CollisionImpulse> collision_impulse_;
   Vector3 ext_force_ = Vector3::Zero();
   ActuatedTransforms actuated_transforms_;
   TimeNano last_actuated_rotation_simtime_;
@@ -536,6 +543,28 @@ const CollisionInfo& Robot::GetCollisionInfo() const {
 
 CollisionInfo Robot::GetCollisionInfoSnapshot() const {
   return static_cast<Robot::Impl*>(pimpl_.get())->GetCollisionInfoSnapshot();
+}
+
+CollisionBodyState Robot::GetCollisionBodyState() const {
+  return static_cast<Robot::Impl*>(pimpl_.get())->GetCollisionBodyState();
+}
+
+void Robot::SetCollisionBodyProperties(
+    const CollisionBodyProperties& properties) {
+  static_cast<Robot::Impl*>(pimpl_.get())
+      ->SetCollisionBodyProperties(properties);
+}
+
+void Robot::SetCollisionImpulse(const CollisionImpulse& impulse) {
+  static_cast<Robot::Impl*>(pimpl_.get())->SetCollisionImpulse(impulse);
+}
+
+std::optional<CollisionImpulse> Robot::GetCollisionImpulse() const {
+  return static_cast<Robot::Impl*>(pimpl_.get())->GetCollisionImpulse();
+}
+
+void Robot::ClearCollisionImpulse() {
+  static_cast<Robot::Impl*>(pimpl_.get())->ClearCollisionImpulse();
 }
 
 json Robot::DrainStepEvents() {
@@ -1175,6 +1204,33 @@ const CollisionInfo& Robot::Impl::GetCollisionInfo() const {
 CollisionInfo Robot::Impl::GetCollisionInfoSnapshot() {
   std::lock_guard<std::mutex> lock(update_lock_);
   return collision_info_;
+}
+
+CollisionBodyState Robot::Impl::GetCollisionBodyState() {
+  std::lock_guard<std::mutex> lock(update_lock_);
+  return {kinematics_, collision_body_properties_,
+          collision_impulse_.has_value()};
+}
+
+void Robot::Impl::SetCollisionBodyProperties(
+    const CollisionBodyProperties& properties) {
+  std::lock_guard<std::mutex> lock(update_lock_);
+  collision_body_properties_ = properties;
+}
+
+void Robot::Impl::SetCollisionImpulse(const CollisionImpulse& impulse) {
+  std::lock_guard<std::mutex> lock(update_lock_);
+  collision_impulse_ = impulse;
+}
+
+std::optional<CollisionImpulse> Robot::Impl::GetCollisionImpulse() {
+  std::lock_guard<std::mutex> lock(update_lock_);
+  return collision_impulse_;
+}
+
+void Robot::Impl::ClearCollisionImpulse() {
+  std::lock_guard<std::mutex> lock(update_lock_);
+  collision_impulse_.reset();
 }
 
 void Robot::Impl::SetActuatedRotations(const ActuatedRotations& actuated_rots,

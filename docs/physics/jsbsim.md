@@ -164,6 +164,26 @@ response path, such as `NeedsCollisionResponse()` and
 `CalcNextKinematicsWithCollision()`, is separate from the JSBSim terrain
 callback.
 
+## Collision Response
+
+When Unreal reports a hit on a root link with `collision.enabled` set, contacts
+are split by surface normal:
+
+- Flat surfaces at the height of JSBSim's ground, and slopes up to 45 degrees
+  while JSBSim's own contacts are touching the ground, are left to JSBSim's
+  ground reactions.
+- Everything else (walls, obstacles, roofs, and the ground itself for models
+  without `<ground_reactions>` contacts, such as `x8`) gets an impulse response from
+  `CalcNextKinematicsWithCollision()`, using the link's `restitution` and
+  `friction` and JSBSim's current mass and inertia. The resulting pose and
+  velocities are written back into JSBSim, which continues from them.
+
+When two vehicles with JSBSim or Fast Physics collide, both get the same impulse
+in opposite directions, based on their masses, inertias and velocities at the
+contact and on the average of their `restitution` and `friction`
+(`ExchangeCollisionImpulse()`). Vehicles with any other physics type are treated
+as fixed objects, like obstacles.
+
 ## Timestep
 
 JSBSim robots support a configurable internal physics timestep through the

@@ -17,6 +17,7 @@
 #include "core_sim/physics_common_types.hpp"
 #include "core_sim/physics_common_utils.hpp"
 #include "core_sim/transforms/transform_utils.hpp"
+#include "vehicle_collision.hpp"
 
 namespace microsoft {
 namespace projectairsim {
@@ -316,6 +317,8 @@ bool FastPhysicsBody::IsLandingCollision() {
 }
 
 bool FastPhysicsBody::NeedsCollisionResponse(const Kinematics& next_kin) {
+  if (collision_info_.exchanges_momentum) return false;
+
   const bool is_moving_into_collision =
       (collision_info_.normal.dot(next_kin.twist.linear) < 0.0f);
 
@@ -363,6 +366,10 @@ void FastPhysicsModel::StepPhysicsBody(TimeNano dt_nanos,
 
     // Step 1 - Update physics body's data from robot's latest data
     fp_body->ReadRobotData();
+    fp_body->sim_robot_.SetCollisionBodyProperties(
+        fp_body->GetCollisionBodyProperties());
+    const auto impulse = fp_body->sim_robot_.GetCollisionImpulse();
+    if (impulse) fp_body->is_grounded_ = false;  // knocked off its place
 
     // Step 2 - Calculate kinematics without collisions
     if (fp_body->IsStillGrounded()) {
@@ -400,8 +407,15 @@ void FastPhysicsModel::StepPhysicsBody(TimeNano dt_nanos,
       }
     }
 
-    // Step 4 - Save new kinematics to body's referenced sim robot
+    // Step 4 - Add the impulse from a collision with another vehicle
+    if (impulse) {
+      ApplyCollisionImpulse(*impulse, fp_body->GetCollisionBodyProperties(),
+                            next_kin);
+    }
+
+    // Step 5 - Save new kinematics to body's referenced sim robot
     fp_body->WriteRobotData(next_kin);
+    if (impulse) fp_body->sim_robot_.ClearCollisionImpulse();
   }
 }
 

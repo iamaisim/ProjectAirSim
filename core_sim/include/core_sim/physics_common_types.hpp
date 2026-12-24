@@ -221,6 +221,9 @@ struct CollisionInfo {  // Currently based on UE-provided collision info
   TimeNano time_stamp = 0;
   std::string object_name;
   int segmentation_id = -1;
+  // Hit another vehicle and the response comes as a CollisionImpulse, so the
+  // physics must not also bounce off it as if it were a fixed object.
+  bool exchanges_momentum = false;
 
   CollisionInfo() {}
 
@@ -236,6 +239,29 @@ struct CollisionInfo {  // Currently based on UE-provided collision info
         time_stamp(time_stamp_val),
         object_name(object_name_val),
         segmentation_id(segmentation_id_val) {}
+};
+
+// What a collision with another vehicle needs to know about a vehicle. Set by
+// its physics; without mass_inv the vehicle does not exchange momentum.
+struct CollisionBodyProperties {
+  float mass_inv = 0.0f;
+  Matrix3x3 inertia_inv = Matrix3x3::Zero();  // body frame
+  float restitution = 0.0f;
+  float friction = 0.0f;
+};
+
+// Impulse received from another vehicle, in the world frame
+struct CollisionImpulse {
+  Vector3 impulse = Vector3::Zero();
+  Vector3 contact_arm = Vector3::Zero();  // from the vehicle to the contact
+  Vector3 normal = Vector3::Zero();       // away from the other vehicle
+  Vector3 position = Vector3::Zero();     // of the vehicle on contact
+};
+
+struct CollisionBodyState {
+  Kinematics kinematics;
+  CollisionBodyProperties properties;
+  bool has_pending_impulse = false;
 };
 
 // Map of actuated rotations with k:link ID, v:(rad/s x, rad/s y, rad/s z)

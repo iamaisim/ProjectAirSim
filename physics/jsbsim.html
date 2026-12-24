@@ -92,6 +92,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#terrain-callback-usage">Terrain Callback Usage</a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="#collision-response">Collision Response</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#timestep">Timestep</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#known-issues">Known Issues</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#reference">Reference</a></li>
@@ -401,6 +402,26 @@ response path, such as <code class="docutils literal notranslate"><span class="p
 <code class="docutils literal notranslate"><span class="pre">CalcNextKinematicsWithCollision()</span></code>, is separate from the JSBSim terrain
 callback.</p>
 </section>
+</section>
+<section id="collision-response">
+<h2>Collision Response<a class="headerlink" href="#collision-response" title="Link to this heading"></a></h2>
+<p>When Unreal reports a hit on a root link with <code class="docutils literal notranslate"><span class="pre">collision.enabled</span></code> set, contacts
+are split by surface normal:</p>
+<ul class="simple">
+<li><p>Flat surfaces at the height of JSBSim’s ground, and slopes up to 45 degrees
+while JSBSim’s own contacts are touching the ground, are left to JSBSim’s
+ground reactions.</p></li>
+<li><p>Everything else (walls, obstacles, roofs, and the ground itself for models
+without <code class="docutils literal notranslate"><span class="pre">&lt;ground_reactions&gt;</span></code> contacts, such as <code class="docutils literal notranslate"><span class="pre">x8</span></code>) gets an impulse response from
+<code class="docutils literal notranslate"><span class="pre">CalcNextKinematicsWithCollision()</span></code>, using the link’s <code class="docutils literal notranslate"><span class="pre">restitution</span></code> and
+<code class="docutils literal notranslate"><span class="pre">friction</span></code> and JSBSim’s current mass and inertia. The resulting pose and
+velocities are written back into JSBSim, which continues from them.</p></li>
+</ul>
+<p>When two vehicles with JSBSim or Fast Physics collide, both get the same impulse
+in opposite directions, based on their masses, inertias and velocities at the
+contact and on the average of their <code class="docutils literal notranslate"><span class="pre">restitution</span></code> and <code class="docutils literal notranslate"><span class="pre">friction</span></code>
+(<code class="docutils literal notranslate"><span class="pre">ExchangeCollisionImpulse()</span></code>). Vehicles with any other physics type are treated
+as fixed objects, like obstacles.</p>
 </section>
 <section id="timestep">
 <h2>Timestep<a class="headerlink" href="#timestep" title="Link to this heading"></a></h2>

@@ -90,7 +90,10 @@
 <li class="toctree-l4"><a class="reference internal" href="#ground-control-station-settings">Ground control station settings</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#actuator-order-settings">Actuator order settings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#actuator-order-settings">Actuator order settings</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#px4-outputs-for-multi-channel-actuators">PX4 outputs for multi-channel actuators</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="#manual-controller-settings">Manual Controller settings</a></li>
 </ul>
 </li>
@@ -148,6 +151,7 @@
 <li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_hitl.html">Using a PX4 Controller as Hardware-In-The-Loop (HITL)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_lockstep.html">PX4 Lockstep Mode</a></li>
 <li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_multi_vehicle.html">PX4 with Multiple Robots</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_rover.html">PX4 Ackermann Rover</a></li>
 <li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_sitl.html">Using a PX4 Controller as Software-In-The-Loop (SITL)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_sitl_wsl2.html">PX4 Software-in-the-Loop with WSL 2</a></li>
 </ul>
@@ -819,7 +823,11 @@
 <td><p>integer</p></td>
 <td><p>When <code class="docutils literal notranslate"><span class="pre">qgc-host-ip</span></code> is non-empty, specifies the UDP/IP port where Project AirSim will connect to the ground control station.  See <a class="reference internal" href="#ground-control-station-settings"><span class="xref myst">Ground control station settings</span></a>, below.  Usually <code class="docutils literal notranslate"><span class="pre">14550</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">actuator-order</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lock-step-actuator-period-ms</span></code></p></td>
+<td><p>number</p></td>
+<td><p>Period of PX4 actuator updates in lock-step mode when PX4 updates its outputs more slowly than the simulation step, such as <code class="docutils literal notranslate"><span class="pre">10</span></code> for the PX4 rover controllers. Project AirSim then waits for PX4 only once per period. <code class="docutils literal notranslate"><span class="pre">0</span></code> (default) waits on every step. See <a class="reference internal" href="controllers/px4/px4_rover.html"><span class="std std-doc">PX4 Ackermann Rover</span></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">actuator-order</span></code></p></td>
 <td><p>Array of actuator <code class="docutils literal notranslate"><span class="pre">id</span></code> tags</p></td>
 <td><p>The actuator name identifiers to link to the controller’s commanded outputs.  See <a class="reference internal" href="#actuator-order-settings"><span class="xref myst">Actuator order settings</span></a> below for the order.</p></td>
 </tr>
@@ -974,6 +982,26 @@
 </tbody>
 </table>
 <p>*<em>Note: The PX4 documentation does not currently show the correct order.</em></p>
+<section id="px4-outputs-for-multi-channel-actuators">
+<h4>PX4 outputs for multi-channel actuators<a class="headerlink" href="#px4-outputs-for-multi-channel-actuators" title="Link to this heading"></a></h4>
+<p>Under <code class="docutils literal notranslate"><span class="pre">px4-settings</span></code>, an <code class="docutils literal notranslate"><span class="pre">actuator-order</span></code> entry can map the named channels of a
+multi-channel actuator, such as a <code class="docutils literal notranslate"><span class="pre">wheel</span></code>, to explicit PX4 outputs with
+<code class="docutils literal notranslate"><span class="pre">channels</span></code>. A wheel has the channels <code class="docutils literal notranslate"><span class="pre">engine</span></code> (alias <code class="docutils literal notranslate"><span class="pre">throttle</span></code>), <code class="docutils literal notranslate"><span class="pre">steering</span></code>,
+and <code class="docutils literal notranslate"><span class="pre">brake</span></code>. Each channel takes a PX4 output index from 0 to 15, or an object
+with <code class="docutils literal notranslate"><span class="pre">output</span></code> and an optional <code class="docutils literal notranslate"><span class="pre">scale</span></code>. The scale multiplies the PX4 output, and
+a negative scale reverses its sign. A channel that is not listed reads 0.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"px4-settings"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"actuator-order"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Wheel_FL_actuator"</span><span class="p">,</span><span class="w"> </span><span class="nt">"channels"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"engine"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"steering"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Wheel_RL_actuator"</span><span class="p">,</span><span class="w"> </span><span class="nt">"channels"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"engine"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>An entry with <code class="docutils literal notranslate"><span class="pre">channels</span></code> still occupies its list position, so entries without
+<code class="docutils literal notranslate"><span class="pre">channels</span></code> keep the PX4 output at their position. One PX4 output can drive
+several actuators, but all of them must use the same <code class="docutils literal notranslate"><span class="pre">scale</span></code>.</p>
+</section>
 </section>
 <section id="manual-controller-settings">
 <h3>Manual Controller settings<a class="headerlink" href="#manual-controller-settings" title="Link to this heading"></a></h3>

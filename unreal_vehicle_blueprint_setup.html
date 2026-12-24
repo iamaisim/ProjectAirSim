@@ -137,6 +137,7 @@
 <li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_hitl.html">Using a PX4 Controller as Hardware-In-The-Loop (HITL)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_lockstep.html">PX4 Lockstep Mode</a></li>
 <li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_multi_vehicle.html">PX4 with Multiple Robots</a></li>
+<li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_rover.html">PX4 Ackermann Rover</a></li>
 <li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_sitl.html">Using a PX4 Controller as Software-In-The-Loop (SITL)</a></li>
 <li class="toctree-l1"><a class="reference internal" href="controllers/px4/px4_sitl_wsl2.html">PX4 Software-in-the-Loop with WSL 2</a></li>
 </ul>
@@ -443,6 +444,10 @@ several values together. In that case, set <code class="docutils literal notrans
 for each bridge. The supplied <code class="docutils literal notranslate"><span class="pre">robot_unreal_vehicle_simpledrive.jsonc</span></code> maps its
 <code class="docutils literal notranslate"><span class="pre">[throttle,</span> <span class="pre">steering,</span> <span class="pre">brake]</span></code> output to the SUV Blueprint’s <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">2,</span> <span class="pre">1]</span></code>
 parameter indices.</p>
+<p>For a controller whose throttle means a speed, such as PX4’s rovers, set
+<code class="docutils literal notranslate"><span class="pre">max-speed</span></code> (m/s) on the throttle actuator of a Chaos vehicle. Project AirSim
+then throttles or brakes to hold the signal times <code class="docutils literal notranslate"><span class="pre">max-speed</span></code>. The default, 0,
+passes the signal on unchanged.</p>
 <p>The SimpleDrive example exposes the standard <code class="docutils literal notranslate"><span class="pre">Rover</span></code> API, including
 <code class="docutils literal notranslate"><span class="pre">set_rover_controls</span></code> and <code class="docutils literal notranslate"><span class="pre">move_on_path_async</span></code>. The same bridge mechanism also
 allows drone controllers and custom controllers to drive an Unreal vehicle

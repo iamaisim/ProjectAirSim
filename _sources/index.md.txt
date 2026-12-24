@@ -86,6 +86,7 @@ controllers/px4/px4_build.md
 controllers/px4/px4_hitl.md
 controllers/px4/px4_lockstep.md
 controllers/px4/px4_multi_vehicle.md
+controllers/px4/px4_rover.md
 controllers/px4/px4_sitl.md
 controllers/px4/px4_sitl_wsl2.md
 ```

@@ -1,0 +1,334 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PX4 Ackermann Rover &mdash; Project Airsim 1.0.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=8d563738"></script>
+      <script src="../../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="Using a PX4 Controller as Software-In-The-Loop (SITL)" href="px4_sitl.html" />
+    <link rel="prev" title="PX4 with Multiple Robots" href="px4_multi_vehicle.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            Project Airsim
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Introduction</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../transition_from_airsim.html">Transitioning from AirSim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../system_specs.html">System Specifications</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../faq.html">Frequently Asked Questions (FAQ)</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../development/use_prebuilt.html">Using Pre-built Binary Environments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../development/use_source.html">Build From Source as a Developer</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../client_setup.html">Project AirSim Client Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../use_plugin.html">Using Project AirSim Plugin in Custom Environments</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tile_actors.html">Tile Camera and HTTP Tile Server Actors</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../development/dev_setup_linux.html">Developer Initial Setup for Linux</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../development/dev_setup_win.html">Developer Initial Setup for Windows</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../development/dev_setup_macos.html">Developer Setup for macOS</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../development/vscode_user_settings.html">Optional VS Code User Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../development/headless_cloud.html">Running Headless (Docker)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../unreal_vehicle_blueprint_setup.html">Unreal Vehicle</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../wheeled_vehicle.html">Native Wheeled Vehicles</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Configuration</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../config.html">Configuration JSONC Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../config_scene.html">Scene Configuration Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../config_robot.html">Robot Configuration Settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../multiple_robots.html">Multiple Robots in a Simulation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../command_line_switches.html">Command Line Switches</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../command_line_switches.html#environment-variables">Environment Variables</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gis_scenes.html">GIS Scenes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../modify_drone_physical.html">How to Modify a Drone’s Physical Geometry</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../modify_drone_visual.html">How to Modify a Drone’s Visual Appearance</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Physics</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../physics/fast-physics.html">Fast Physics for Drones</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../physics/jsbsim.html">JSBSim Physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../physics/matlab.html">MATLAB Physics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../physics/no_physics.html">No Physics</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Sensors</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/camera_capture_settings.html">Supported imaging/capture camera customizations</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/camera_capture_settings.html#sample-config">Sample config</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/camera_post_processing_with_nn.html">Camera Images Post processing using Neural Network models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/camera_post_processing_with_nn.html#image-post-processing-settings">Image post processing settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/camera_post_processing_with_nn.html#post-processing-model-settings">Post processing model settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/camera_streaming.html">Camera Streaming</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/qgc_video_stream.html">Camera Video Stream to QGroundControl</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/segmentation.html">Segmentation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/lidar.html">Lidar sensor</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/lidar.html#lidar-sensor-settings">Lidar sensor settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/radar.html">Radar sensor overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/radar.html#radar-sensor-settings">Radar sensor settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/magnetometer.html">Magnetometer sensor settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/battery.html">Battery sensor</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../sensors/battery.html#battery-sensor-settings">Battery sensor settings</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../development/sensors/display.html">Sensor data visualization/display</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Controllers</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../controllers.html">Flight Controllers</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../simple_flight.html">Simple Flight Controller for Drones</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ardupilot.html">ArduPilot Flight Controller</a></li>
+<li class="toctree-l1"><a class="reference internal" href="px4.html">PX4 Autopilot Flight Controller</a></li>
+<li class="toctree-l1"><a class="reference internal" href="px4_build.html">Building PX4</a></li>
+<li class="toctree-l1"><a class="reference internal" href="px4_hitl.html">Using a PX4 Controller as Hardware-In-The-Loop (HITL)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="px4_lockstep.html">PX4 Lockstep Mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="px4_multi_vehicle.html">PX4 with Multiple Robots</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">PX4 Ackermann Rover</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#start-px4">Start PX4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#actuator-mapping">Actuator mapping</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#lockstep">Lockstep</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#driving">Driving</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#unreal-vehicle-chaos-suv">Unreal vehicle (Chaos SUV)</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="px4_sitl.html">Using a PX4 Controller as Software-In-The-Loop (SITL)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="px4_sitl_wsl2.html">PX4 Software-in-the-Loop with WSL 2</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Scene &amp; Simulation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../scene/sim_clock.html">Simulation Clock</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../scene/weather_visual_effects.html">Weather Visual Effects</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../development/scene/sim_clock_internal.html">Simulation Clock</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">APIs &amp; Programmatic Control</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">API Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../cpp_client.html">Project AirSim C++ Client</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../ros/ros2.html">Project AirSim ROS2 C++ Bridge</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Python Client API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference external" href="https://iamaisim.github.io/ProjectAirSim/client_api/index.html">Python Client API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">Project Airsim</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">PX4 Ackermann Rover</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../_sources/controllers/px4/px4_rover.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="px4-ackermann-rover">
+<h1>PX4 Ackermann Rover<a class="headerlink" href="#px4-ackermann-rover" title="Link to this heading"></a></h1>
+<p>Project AirSim can drive its Fast Physics Ackermann rover with PX4 v1.18 SITL.
+Start from <code class="docutils literal notranslate"><span class="pre">robot_rover_fastphysics.jsonc</span></code> and replace its controller with
+the <code class="docutils literal notranslate"><span class="pre">px4-api</span></code> controller below. With the addresses set as described under
+<a class="reference internal" href="#start-px4"><span class="xref myst">Start PX4</span></a>, this was validated with Project AirSim Runtime on
+Windows and PX4 SITL in WSL 2.</p>
+<div class="highlight-jsonc notranslate"><div class="highlight"><pre><span></span>"controller": {
+  "id": "PX4_Controller",
+  "type": "px4-api",
+  "px4-settings": {
+    "lock-step": true,
+    "use-serial": false,
+    "use-tcp": true,
+    "tcp-port": 4560,
+    "control-ip-address": "127.0.0.1",
+    "control-port": 14540,
+    "lock-step-actuator-period-ms": 10.0,
+    "parameters": {
+      "NAV_RCL_ACT": 0, "NAV_DLL_ACT": 0, "COM_OBL_RC_ACT": 1,
+      "RA_WHEEL_BASE": 2.45, "RA_MAX_STR_ANG": 0.7854,
+      "RO_MAX_THR_SPEED": 22.8, "RO_SPEED_LIM": 5.0,
+      "RO_ACCEL_LIM": 10.0, "RO_DECEL_LIM": 10.0
+    },
+    "actuator-order": [
+      { "id": "Wheel_FL_actuator", "channels": { "engine": 1, "steering": 0 } },
+      { "id": "Wheel_FR_actuator", "channels": { "engine": 1, "steering": 0 } },
+      { "id": "Wheel_RL_actuator", "channels": { "engine": 1 } },
+      { "id": "Wheel_RR_actuator", "channels": { "engine": 1 } }
+    ]
+  }
+}
+</pre></div>
+</div>
+<p>PX4 also needs the IMU, GPS, barometer, and magnetometer sensors.</p>
+<section id="start-px4">
+<h2>Start PX4<a class="headerlink" href="#start-px4" title="Link to this heading"></a></h2>
+<p>Build PX4 v1.18.0 as described in <a class="reference internal" href="px4_build.html"><span class="std std-doc">Building PX4</span></a>. The stock
+airframe <code class="docutils literal notranslate"><span class="pre">10045_sihsim_rover_ackermann</span></code> runs with the external MAVLink
+simulator when <code class="docutils literal notranslate"><span class="pre">PX4_SIMULATOR</span></code> is <code class="docutils literal notranslate"><span class="pre">mavlink</span></code>, so PX4 needs no changes:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>&lt;PX4&gt;/build/px4_sitl_default<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>mkdir<span class="w"> </span>-p<span class="w"> </span>rootfs<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>rootfs
+<span class="nv">PX4_SIMULATOR</span><span class="o">=</span>mavlink<span class="w"> </span><span class="nv">PX4_SYS_AUTOSTART</span><span class="o">=</span><span class="m">10045</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>&lt;PX4&gt;/build/px4_sitl_default/bin/px4<span class="w"> </span>-d<span class="w"> </span>&lt;PX4&gt;/build/px4_sitl_default/etc
+</pre></div>
+</div>
+<p>Load the scene in the simulator before starting PX4, because PX4 connects to
+Project AirSim.</p>
+<p>For PX4 in WSL 2 with the simulator on Windows, start PX4 with
+<code class="docutils literal notranslate"><span class="pre">PX4_SIM_HOST_ADDR=&lt;windows-host&gt;</span></code>. In the robot configuration, set
+<code class="docutils literal notranslate"><span class="pre">local-host-ip</span></code> to that Windows address and <code class="docutils literal notranslate"><span class="pre">control-ip-address</span></code> to <code class="docutils literal notranslate"><span class="pre">remote</span></code>.
+See <a class="reference internal" href="px4_sitl_wsl2.html"><span class="std std-doc">PX4 SITL with WSL 2</span></a> for the network setup.</p>
+</section>
+<section id="actuator-mapping">
+<h2>Actuator mapping<a class="headerlink" href="#actuator-mapping" title="Link to this heading"></a></h2>
+<p>Airframe 10045 drives two PX4 outputs:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>PX4 output</p></th>
+<th class="head"><p>Function</p></th>
+<th class="head"><p>Range</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>Steering</p></td>
+<td><p>-1 (full left) to +1 (full right)</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>Throttle</p></td>
+<td><p>-1 (full reverse) to +1 (full forward)</p></td>
+</tr>
+</tbody>
+</table>
+<p>The <code class="docutils literal notranslate"><span class="pre">actuator-order</span></code> maps these outputs to the <code class="docutils literal notranslate"><span class="pre">steering</span></code> and <code class="docutils literal notranslate"><span class="pre">engine</span></code>
+channels of each wheel. See
+<a class="reference internal" href="../../config_robot.html#px4-outputs-for-multi-channel-actuators"><span class="std std-ref">PX4 outputs for multi-channel actuators</span></a>.
+PX4 has no brake output. It stops the rover by commanding zero throttle.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">parameters</span></code> section adapts the stock airframe to the Fast Physics rover:
+<code class="docutils literal notranslate"><span class="pre">RA_WHEEL_BASE</span></code> (2.45 m), <code class="docutils literal notranslate"><span class="pre">RA_MAX_STR_ANG</span></code> (45 degrees, the wheel actuator
+limit), <code class="docutils literal notranslate"><span class="pre">RO_MAX_THR_SPEED</span></code> (the speed at full throttle), <code class="docutils literal notranslate"><span class="pre">RO_SPEED_LIM</span></code>,
+<code class="docutils literal notranslate"><span class="pre">RO_ACCEL_LIM</span></code>, and <code class="docutils literal notranslate"><span class="pre">RO_DECEL_LIM</span></code>. Retune them for other vehicles.</p>
+</section>
+<section id="lockstep">
+<h2>Lockstep<a class="headerlink" href="#lockstep" title="Link to this heading"></a></h2>
+<p>PX4’s <code class="docutils literal notranslate"><span class="pre">rover_ackermann</span></code> module runs at 100 Hz, which is slower than the
+simulation step. PX4 answers only the sensor updates after which its outputs
+change. Set <code class="docutils literal notranslate"><span class="pre">lock-step-actuator-period-ms</span></code> to <code class="docutils literal notranslate"><span class="pre">10</span></code> so that Project AirSim waits
+for PX4 once per controller period instead of on every step. With the default
+<code class="docutils literal notranslate"><span class="pre">0</span></code>, Project AirSim waits on every step. On the
+3 ms step, the steps without a reply each wait for the
+<code class="docutils literal notranslate"><span class="pre">timeout-lock-step-hil-actuator-control-ms</span></code> timeout (100 ms by default).</p>
+</section>
+<section id="driving">
+<h2>Driving<a class="headerlink" href="#driving" title="Link to this heading"></a></h2>
+<p>PX4 starts in Hold mode. Switch to Manual mode, arm, and drive with
+<code class="docutils literal notranslate"><span class="pre">MANUAL_CONTROL</span></code> from a ground station. The z axis is the throttle, where 500
+is zero, 1000 is full forward, and 0 is full reverse. The y axis is the
+steering, positive to the right. Manual mode passes both straight to PX4
+outputs 0 and 1. Position, Offboard (velocity setpoints, forward only), Hold, and
+Mission modes are also available.</p>
+</section>
+<section id="unreal-vehicle-chaos-suv">
+<h2>Unreal vehicle (Chaos SUV)<a class="headerlink" href="#unreal-vehicle-chaos-suv" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">robot_unreal_vehicle_px4_sitl.jsonc</span></code> and
+<code class="docutils literal notranslate"><span class="pre">scene_unreal_vehicle_px4_sitl.jsonc</span></code> drive the Chaos SUV
+(<code class="docutils literal notranslate"><span class="pre">SuvCarPawn</span></code>) in Unreal with the same PX4 airframe. Its two <code class="docutils literal notranslate"><span class="pre">unreal-vehicle</span></code>
+actuators take PX4 outputs by their position in <code class="docutils literal notranslate"><span class="pre">actuator-order</span></code>:
+<code class="docutils literal notranslate"><span class="pre">vehicle_steering</span></code> takes output 0 and <code class="docutils literal notranslate"><span class="pre">vehicle_throttle</span></code> takes output 1, and
+both read that output as control signal 0. The addresses default to
+localhost; set them for PX4 in WSL 2 as described in
+<a class="reference internal" href="#start-px4"><span class="xref myst">Start PX4</span></a>. The scene uses the <code class="docutils literal notranslate"><span class="pre">engine-driven</span></code>
+clock with <code class="docutils literal notranslate"><span class="pre">engine-substepping</span></code>, so Unreal’s frame loop advances the
+simulation.</p>
+<p>PX4’s rover controllers treat the throttle as a speed: they infer the current
+speed from it, and with it the steering direction. The throttle of a Chaos
+vehicle is a force, and braking with a negative one would make PX4 steer the
+wrong way. <code class="docutils literal notranslate"><span class="pre">max-speed</span></code> on <code class="docutils literal notranslate"><span class="pre">vehicle_throttle</span></code> turns the throttle into a speed:
+the SUV throttles or brakes to hold <code class="docutils literal notranslate"><span class="pre">throttle</span> <span class="pre">*</span> <span class="pre">max-speed</span></code>, and brakes to a stop
+at zero. Keep it equal to PX4’s <code class="docutils literal notranslate"><span class="pre">RO_MAX_THR_SPEED</span></code>.</p>
+<p>Without <code class="docutils literal notranslate"><span class="pre">max-speed</span></code>, Project AirSim passes the signed throttle on to Chaos the
+way a driver would:</p>
+<ul class="simple">
+<li><p>A throttle against the direction of travel brakes until the vehicle is below
+0.1 m/s. Below that, a negative throttle selects reverse gear.</p></li>
+<li><p>A zero throttle keeps the current gear. Below 0.5 m/s it also holds the
+vehicle with the brake; above that, Chaos coasts.</p></li>
+</ul>
+<p>So to stop without <code class="docutils literal notranslate"><span class="pre">max-speed</span></code>, pull the throttle back until the vehicle is
+slower than 0.5 m/s, then release it. SimpleDrive’s negative throttle drives the vehicle in reverse
+the same way.</p>
+<p><code class="docutils literal notranslate"><span class="pre">client/python/example_user_scripts/px4_unreal_vehicle.py</span></code> loads this scene
+and logs the SUV’s position, heading, and speed every second. Start PX4 once
+the scene is loaded, and drive from QGroundControl’s virtual joystick or with
+pymavlink, as its comments describe.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="px4_multi_vehicle.html" class="btn btn-neutral float-left" title="PX4 with Multiple Robots" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="px4_sitl.html" class="btn btn-neutral float-right" title="Using a PX4 Controller as Software-In-The-Loop (SITL)" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright .</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

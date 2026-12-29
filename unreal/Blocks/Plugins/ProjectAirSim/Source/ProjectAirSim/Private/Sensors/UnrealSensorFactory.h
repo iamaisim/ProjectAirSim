@@ -55,8 +55,8 @@ class PROJECTAIRSIM_API UnrealSensorFactory {
       if (cam_settings.gimbal_setting.lock_pitch ||
           cam_settings.gimbal_setting.lock_roll ||
           cam_settings.gimbal_setting.lock_yaw) {
-        USpringArmComponent* SpringArm =
-            NewObject<USpringArmComponent>(Parent, TEXT("SpringArm0"));
+        // Cameras can share a parent link. Let Unreal name each arm uniquely.
+        USpringArmComponent* SpringArm = NewObject<USpringArmComponent>(Parent);
         // Spring arm attaches directly to parent link with zero arm length,
         // since it is only used for stabilizing rotations.
         SpringArm->AttachToComponent(

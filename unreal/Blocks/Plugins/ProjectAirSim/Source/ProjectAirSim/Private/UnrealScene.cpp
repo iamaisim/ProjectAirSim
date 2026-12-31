@@ -16,6 +16,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
@@ -56,6 +57,20 @@ struct FProjectAirSimSceneSubstepOutput : public Chaos::FSimCallbackOutput {
 
   void Reset() { DeltaSeconds.Reset(); }
 };
+
+// Keeps the mouse cursor visible and free to leave the window. By default,
+// Unreal hides it over the viewport and can capture it with the first click.
+void KeepMouseCursorFree(UWorld* World, APlayerController* Controller) {
+  Controller->SetShowMouseCursor(true);
+  FInputModeGameAndUI InputMode;
+  InputMode.SetHideCursorDuringCapture(false);
+  InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+  Controller->SetInputMode(InputMode);
+  if (UGameViewportClient* Viewport = World->GetGameViewport()) {
+    Viewport->SetMouseCaptureMode(
+        EMouseCaptureMode::CaptureDuringRightMouseDown);
+  }
+}
 
 class FProjectAirSimSceneSubstepCallback
     : public Chaos::TSimCallbackObject<FProjectAirSimSceneSubstepInput,
@@ -555,6 +570,8 @@ void AUnrealScene::BeginPlay() {
   EnableInput(P1Controller);
 
   if (sim_scene && !sim_scene->GetVRMode()) {
+    KeepMouseCursorFree(unreal_world, P1Controller);
+
     FInputActionKeyMapping SwitchViewAction("SwitchStreamingView", EKeys::Tab);
     P1Controller->PlayerInput->AddActionMapping(SwitchViewAction);
     InputComponent->BindAction("SwitchStreamingView", IE_Pressed, this,

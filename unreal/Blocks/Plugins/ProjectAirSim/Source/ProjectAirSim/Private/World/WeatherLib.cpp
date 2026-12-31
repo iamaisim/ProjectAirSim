@@ -349,7 +349,6 @@ void UWeatherLib::hideWeatherMenu(UWorld* World) {
       }
       APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
       if (PC) {
-        PC->bShowMouseCursor = false;
         PC->EnableInput(PC);
       }
     }

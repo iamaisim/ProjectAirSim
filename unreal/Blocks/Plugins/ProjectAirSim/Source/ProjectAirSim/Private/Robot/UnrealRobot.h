@@ -20,6 +20,7 @@
 #include "UnrealRobotJoint.h"
 #include "UnrealRobotLink.h"
 #include "core_sim/actor/robot.hpp"
+#include "core_sim/actuators/rotor.hpp"
 #include "core_sim/clock.hpp"
 #include "core_sim/physics_common_types.hpp"
 #include "core_sim/sensors/camera.hpp"
@@ -191,6 +192,23 @@ class AUnrealRobot : public AActor {
   TimeNano UnrealPoseUpdatedTimeStamp = 0;
 
   TMap<FString, ActuatedFTransform> RobotActuatedTransforms;
+
+  // Rotor display (pas.Robot.PropMaxDegPerFrame). Written by
+  // SetActuatedTransforms on the sim thread right after each rotor step, read
+  // by ApplyActuatedTransforms on the game thread, both under UpdateMutex.
+  struct FRotorDisplay {
+    microsoft::projectairsim::ActuatedTransform SimTransform;  // at SimAngle
+    float SimAngle = 0.0f;   // rad, the rotor's angle after its last step
+    float Speed = 0.0f;      // rad/s
+    float MaxSpeed = 0.0f;   // rad/s
+    float Direction = 1.0f;  // +1 or -1
+    microsoft::projectairsim::Vector3 Normal =
+        microsoft::projectairsim::Vector3(0.0f, 0.0f, -1.0f);
+    float PendingTurn = 0.0f;   // rad turned in sim steps since the last frame
+    float DisplayAngle = 0.0f;  // rad, the angle drawn
+  };
+  std::map<std::string, const microsoft::projectairsim::Rotor*> RotorsByLink;
+  TMap<FString, FRotorDisplay> RotorDisplays;
 
   // For unreal-physics robots with unreal-vehicle-class: reference to the
   // ProjectAirSim vehicle AActor that provides its own physics simulation.

@@ -650,6 +650,8 @@ The settings for each actuator type is below.
 | `propeller-diameter` | float | Propeller diameter in **meter** units, used to calculate the rotor's max thrust and torque. |
 | `smoothing-tc` | float | Smoothing time constant used in a first-order filter to simulate actuator dynamics (inertia, delay). |
 
+The rotor's `child-link` is drawn at the rotor's angle after its latest sim step. A fast rotor can strobe on screen: when it turns close to a whole number of blade spacings between two rendered frames, it looks still or turns slowly backwards. To draw it turning smoothly instead, set the console variable `pas.Robot.PropMaxDegPerFrame` (in the console, or on the command line with `-ExecCmds="pas.Robot.PropMaxDegPerFrame 30"`). Above 0, each rotor is drawn turning as far as the sim turned it since the last frame, but by at most this many degrees per frame at `max-rpm` (scaled by its speed, so throttle changes still show). 30 suits propellers with up to 5 blades. Only the drawing changes: thrust, torque and the rotor topic are the same. 0, the default, draws the sim's angle.
+
 ### Tilt actuator settings:
 
 ``` json

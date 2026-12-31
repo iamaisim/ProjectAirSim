@@ -33,6 +33,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/Pawn.h"
+#include "HAL/IConsoleManager.h"
 #include "IProjectAirSimVehicle.h"
 #include "Misc/ScopeLock.h"
 #include "PBDRigidsSolver.h"
@@ -52,6 +53,26 @@
 #include "vehicle_collision.hpp"
 
 namespace projectairsim = microsoft::projectairsim;
+
+// Rotor display. A rotor's mesh is drawn at the angle of its latest sim step.
+// That is an exact sample, like a photo with a very short shutter, so a fast
+// rotor strobes: one that turns a whole number of blade spacings between two
+// frames looks still, and one just short of that turns slowly backwards. For
+// example, 30,000 rpm with a 2 ms step turns exactly once per step, so the
+// propellers look still at full throttle. Above 0, a rotor is drawn turning by
+// as much as its sim steps turned it since the last frame, but by at most this
+// many degrees per frame at max speed (scaled by speed / max speed, so the
+// throttle still shows). 30 stays under the strobe limit (half the blade
+// spacing) for rotors with up to 5 blades. Display only: thrust, torque and the
+// rotor topic are unchanged.
+static TAutoConsoleVariable<float> CVarPropMaxDegPerFrame(
+    TEXT("pas.Robot.PropMaxDegPerFrame"), 0.0f,
+    TEXT("0 (default): draw each rotor at its sim angle (a fast rotor can "
+         "strobe and look still). Above 0: draw it turning as far as the sim "
+         "turned it since the last frame, but at most this many degrees per "
+         "frame at max speed (scaled by speed / max speed); 30 suits rotors "
+         "with up to 5 blades."),
+    ECVF_Default);
 
 UProjectAirSimDefaultFrontVehicleWheel::
     UProjectAirSimDefaultFrontVehicleWheel() {
@@ -1750,10 +1771,17 @@ void AUnrealRobot::ApplyActuatedTransforms() {
 
   // TODO Add handling of rotating lift-drag control surfaces.
 
+  const float PropMaxDegPerFrame =
+      CVarPropMaxDegPerFrame.GetValueOnGameThread();
+  const bool bRotorDisplay = PropMaxDegPerFrame > 0.0f;
+
   // Spin actuator output link meshes (e.g. propellers) by manually adding
   // local rotation
   for (const auto& [ActuatorOutputLink, ActuatedTransform] :
        RobotActuatedTransforms) {
+    if (bRotorDisplay && RotorDisplays.Contains(ActuatorOutputLink)) {
+      continue;  // a rotor: drawn below
+    }
     std::string ActuatorOutputLinkStr(TCHAR_TO_UTF8(*ActuatorOutputLink));
     auto OutputRobotLinkItr = RobotLinks.find(ActuatorOutputLinkStr);
     if (OutputRobotLinkItr != RobotLinks.end()) {
@@ -1764,6 +1792,35 @@ void AUnrealRobot::ApplyActuatedTransforms() {
                         TEXT("Actuator output link '%hs' is invalid."),
                         ActuatorOutputLinkStr.c_str());
     }
+  }
+
+  // Rotors (pas.Robot.PropMaxDegPerFrame): turn the drawn angle as far as the
+  // sim turned the rotor since the last frame, at most the per-frame limit
+  // scaled by speed / max speed, and draw the sim's transform turned from the
+  // sim's angle to the drawn one about the rotor's axis:
+  // tilt * R(sim) * R(drawn - sim) = tilt * R(drawn).
+  const float MaxRadPerFrame = FMath::DegreesToRadians(PropMaxDegPerFrame);
+  for (auto& [Link, Display] : RotorDisplays) {
+    float Turn = Display.PendingTurn;
+    Display.PendingTurn = 0.0f;
+    if (!bRotorDisplay) continue;
+    if (Display.MaxSpeed > 0.0f) {
+      Turn =
+          FMath::Min(Turn, MaxRadPerFrame * Display.Speed / Display.MaxSpeed);
+    }
+    Display.DisplayAngle =
+        FMath::Fmod(Display.DisplayAngle + Display.Direction * Turn, UE_TWO_PI);
+
+    std::string LinkStr(TCHAR_TO_UTF8(*Link));
+    auto OutputRobotLinkItr = RobotLinks.find(LinkStr);
+    if (OutputRobotLinkItr == RobotLinks.end()) continue;
+    projectairsim::ActuatedTransform Shown(Display.SimTransform);
+    Shown.affine3 =
+        Shown.affine3 *
+        projectairsim::Affine3(projectairsim::AngleAxis(
+            Display.DisplayAngle - Display.SimAngle, Display.Normal));
+    OutputRobotLinkItr->second->SetActuatedFTransform(
+        ActuatedFTransform(Shown));
   }
 
   // Clear the angles to start accumulating them again
@@ -1793,6 +1850,26 @@ void AUnrealRobot::SetActuatedTransforms(
   for (const auto& [ActuatedLinkIDStr, ASVActuatedTransform] :
        InActuatedTransforms) {
     FString ActuatedLinkID(ActuatedLinkIDStr.c_str());
+
+    // A rotor (rotor display, pas.Robot.PropMaxDegPerFrame): the callback runs
+    // right after the rotor's step, so its angle and speed belong to this
+    // transform, and the step turned it by its speed times the step.
+    const auto RotorItr = RotorsByLink.find(ActuatedLinkIDStr);
+    if (RotorItr != RotorsByLink.end() && RotorItr->second != nullptr) {
+      const projectairsim::Rotor& SimRotor = *RotorItr->second;
+      const projectairsim::RotorSetting& Setting = SimRotor.GetRotorSettings();
+      FRotorDisplay& Display = RotorDisplays.FindOrAdd(ActuatedLinkID);
+      Display.SimTransform = ASVActuatedTransform;
+      Display.SimAngle = SimRotor.GetAngle();
+      Display.Speed = SimRotor.GetRotatingSpeed();
+      Display.MaxSpeed = FMath::Sqrt(Setting.max_speed_square);
+      Display.Direction =
+          static_cast<int>(Setting.turning_direction) < 0 ? -1.0f : 1.0f;
+      Display.Normal = Setting.normal_vector;
+      Display.PendingTurn +=
+          Display.Speed * static_cast<float>(DeltaSimtime) * 1.0e-9f;
+    }
+
     ActuatedFTransform* ActuatedTransformRef =
         RobotActuatedTransforms.Find(ActuatedLinkID);
 
@@ -1893,6 +1970,15 @@ void AUnrealRobot::BeginPlay() {
       [this](const projectairsim::Kinematics& Kin, TimeNano Timestamp) {
         this->SetRobotKinematics(Kin, Timestamp);
       });
+
+  // Rotors by the link they turn (rotor display)
+  RotorsByLink.clear();
+  for (const auto& SimActuator : SimRobot.GetActuators()) {
+    if (SimActuator.get().GetType() == projectairsim::ActuatorType::kRotor) {
+      RotorsByLink[SimActuator.get().GetChildLink()] =
+          &static_cast<const projectairsim::Rotor&>(SimActuator.get());
+    }
+  }
 
   // Register callback for sim robot to set actuated rotations on UnrealRobot
   SimRobot.SetCallbackActuatorOutputUpdated(

@@ -189,7 +189,7 @@ void UUnrealLidar::SetupLidarFromSettings(
           projectairsim::LogLevel::kFatal,
           TEXT("[UnrealLidar] Lidar '%S': SetupLidarFromSettings(): Unhandled "
                "lidar_kind %d"),
-          Lidar.GetId().c_str(), Settings.lidar_kind);
+          Lidar.GetId().c_str(), static_cast<int>(Settings.lidar_kind));
       PScanPattern = std::make_unique<CylindricalScanPattern>();
       break;
 

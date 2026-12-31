@@ -36,32 +36,22 @@
         }
       },
       "collision": {
-        "enabled": false,
+        "enabled": true,
         "restitution": 0.1,
         "friction": 0.5
-      }
-    },
-    {
-      "name": "BodyVisual",
-      "inertial": {
-        "origin": {
-          "xyz": "0 0 0",
-          "rpy": "0 0 0"
-        },
-        "mass": 0.001,
-        "inertia": {
-          "type": "point-mass"
-        }
       },
       "visual": {
         "origin": {
           "xyz": "0 0 0",
-          // The imported Rascal mesh faces backward relative to the Project AirSim X-forward frame.
-          "rpy-deg": "0 0 180"
+          "rpy-deg": "0 0 0"
         },
         "geometry": {
           "type": "unreal_mesh",
-          "name": "/Drone/Rascal/Rascal110_body"
+          "name": "/Drone/Rascal/Rascal110_body",
+          // The mesh faces backward. Project AirSim ignores the rotation of the root
+          // link's mesh, so this scale turns it around. It also flips the X and Y
+          // positions of the other meshes and cameras attached to Frame.
+          "scale": "-1 -1 1"
         }
       }
     },
@@ -90,10 +80,9 @@
       "visual": {
         "origin": {
           // Project AirSim uses meters in NED coordinates, so Unreal +Z becomes NED -Z.
-          "xyz": "0.95256649 0.0 -0.01904438",
-          // Rotate the propeller into the YZ plane, reversing its visual facing,
-          // and follow the body's 180-degree yaw.
-          "rpy-deg": "0 -90 180"
+          "xyz": "-0.95256649 0.0 -0.01904438",
+          // Rotate the propeller into the YZ plane, with its wooden side to the front.
+          "rpy-deg": "0 90 0"
         },
         "geometry": {
           "type": "unreal_mesh",
@@ -155,13 +144,6 @@
     }
   ],
   "joints": [
-    {
-      "id": "Frame_BodyVisual",
-      "type": "fixed",
-      "parent-link": "Frame",
-      "child-link": "BodyVisual",
-      "axis": "1 0 0"
-    },
     {
       "id": "Frame_Prop",
       "type": "fixed",
@@ -369,7 +351,7 @@
         "lock-yaw": false
       },
       "origin": {
-        "xyz": "-10.0 0.0 0.0",
+        "xyz": "10.0 0.0 0.0",
         "rpy": "0 0 0"
       }
     },

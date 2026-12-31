@@ -327,9 +327,12 @@ bool ATileHttpServerActor::RenderTileToPng(int32 Zoom, int32 X, int32 Y,
   if (!TileRenderTarget || TileRenderTarget->SizeX != Size ||
       TileRenderTarget->SizeY != Size) {
     TileRenderTarget = NewObject<UTextureRenderTarget2D>(this);
-    // Linear (non-sRGB) target like UUnrealCamera: FinalColorLDR is already
-    // gamma encoded by the tonemapper, so the bytes must be stored as-is.
+    // Non-sRGB target, so the bytes are stored as the tonemapper writes them.
+    // The tonemapper encodes with the target's gamma, which is 1.0 for these
+    // targets unless set: PNG viewers would then show dark tiles with black
+    // shadows.
     TileRenderTarget->InitCustomFormat(Size, Size, PF_B8G8R8A8, true);
+    TileRenderTarget->TargetGamma = 2.2f;
     TileRenderTarget->ClearColor = FLinearColor::Black;
     TileRenderTarget->UpdateResourceImmediate(true);
   }

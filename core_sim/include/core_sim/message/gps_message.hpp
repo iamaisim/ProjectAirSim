@@ -22,8 +22,8 @@ class GpsMessage : public Message {
  public:
   GpsMessage();
 
-  GpsMessage(TimeNano time_stamp, TimeMilli time_utc_millis, float latitude,
-             float longitude, float altitude, float epv, float eph,
+  GpsMessage(TimeNano time_stamp, TimeMilli time_utc_millis, double latitude,
+             double longitude, float altitude, float epv, float eph,
              int position_cov_type, int fix_type, Vector3 velocity);
 
   ~GpsMessage() override;

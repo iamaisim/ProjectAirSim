@@ -54,6 +54,10 @@ python tools/ci/check_unity_build_opt_in.py
 python tools/ci/check_linux_build_reuse.py
 python tools/ci/check_unreal_root.py
 python tools/ci/validate_configs.py <changed JSON/JSONC paths>
+# Static checks of the aarch64 dependency selection in CMakeLists.txt (no CMake needed):
+python -m unittest discover -s tools/ci -p test_cmake_dependency_selection.py -v
+# Linux/WSL only (reads /proc):
+python -m unittest discover -s tools/ci -p test_measure_peak_rss.py -v
 ```
 
 To validate every tracked config from Windows or Linux without GitHub Actions:
@@ -91,6 +95,12 @@ Unreal roots are read from host `UE_ROOT_5_2` (initial Linux) and `UE_ROOT_5_8` 
 bashrc fallback when absent from the runner service environment. No UE secrets
 are used. ROS tooling is reused when installed; provisioning needs noninteractive
 sudo and network access. The setup scripts are sourced before enabling nounset.
+
+## Linux without root (WSL 2 and similar)
+
+`setup_linux_user_tools.sh` builds a user-space clang 13 and libc++ 13 toolchain, `linux_runtime_build.sh` builds
+the Runtime and its unit tests with it under `nice`, and `runtime_smoke/` flies a headless smoke test. See
+[user_toolchain/README.md](user_toolchain/README.md).
 
 ## Python regression hosts
 

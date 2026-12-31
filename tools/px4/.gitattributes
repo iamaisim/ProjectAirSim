@@ -1,0 +1,2 @@
+# Lock files are read inside WSL/Linux; keep them byte-identical on every checkout.
+locks/*.txt text eol=lf
